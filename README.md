@@ -83,3 +83,9 @@ Antes de publicar, feche o player (ou chame a janela e pare a animação) para o
 - Sem modo de sensores (temperatura/uso de CPU do AIDA64) e sem MP4: só GIF e imagens.
 - O programa original e o CoolerLCD não podem usar a tela ao mesmo tempo. O atalho antigo de
   inicialização foi movido para `backup-inicializacao/`.
+
+## Licença
+
+[GPL-3.0-or-later](LICENSE). Você pode usar, estudar, modificar e redistribuir o GWCD, mas quem
+distribuir uma versão modificada, ou um programa que incorpore este código, tem de publicar o
+código-fonte sob a mesma licença.
