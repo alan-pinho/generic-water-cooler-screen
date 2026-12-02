@@ -1,0 +1,8 @@
+bin/
+obj/
+*.user
+.vs/
+__pycache__/
+
+# Atalho de inicialização do programa original (específico desta máquina)
+backup-inicializacao/
