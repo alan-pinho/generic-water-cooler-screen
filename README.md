@@ -1,7 +1,9 @@
-# CoolerLCD
+# GWCD — Generic Water Cooler Display
 
 Substituto leve do `WebBrowserV22Port2020.exe` para a tela redonda de 480×480 do water cooler
 (USB `2A55:9990`, "QTKeJi SmatCool").
+
+> Os executáveis e o código ainda usam o nome interno `CoolerLCD` (`CoolerLcd.exe`, `CoolerLcdPlayer.exe`).
 
 | | Programa original | CoolerLCD |
 |---|---|---|
