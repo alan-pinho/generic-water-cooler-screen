@@ -1,0 +1,83 @@
+# CoolerLCD
+
+Substituto leve do `WebBrowserV22Port2020.exe` para a tela redonda de 480×480 do water cooler
+(USB `2A55:9990`, "QTKeJi SmatCool").
+
+| | Programa original | CoolerLCD |
+|---|---|---|
+| Em segundo plano | navegador Chromium (Miniblink) + FFmpeg + AIDA64 | `CoolerLcdPlayer.exe` nativo, 1,8 MB |
+| Trabalho por quadro | renderizar página/vídeo, capturar, codificar JPEG | ler JPEG pronto do disco e enviar |
+| Medido tocando um GIF | — | ~0,01% de CPU, 4 MB de RAM privada, 2 threads |
+
+## Como usar
+
+Abra **CoolerLCD** no Menu Iniciar.
+
+- **Adicionar:** arraste GIFs (ou PNG/JPG/BMP) para a janela ou clique em **+ Adicionar GIF**.
+  O arquivo é convertido uma vez e já vai para a tela.
+- **Trocar:** clique numa miniatura. **Remover:** botão direito → Remover.
+- **Ajustes:** rotação (se a tela estiver montada girada) e enquadramento (preencher ou mostrar inteira).
+  Mudar um ajuste reconverte a biblioteca.
+- **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `CoolerLCD` em
+  `HKCU\...\CurrentVersion\Run`).
+
+Fechar a janela não para a tela: quem toca é o player, que fica rodando sozinho.
+
+## Arquitetura
+
+```
+CoolerLcd.exe (janela, WinForms)             CoolerLcdPlayer.exe (nativo, sem janela)
+  importa GIF → JPEG 480x480 (GDI+)            lê settings.json e anim.lcdanim
+  grava %LOCALAPPDATA%\CoolerLCD\  ───────►    envia quadro por WinUSB, espera, repete
+  sinaliza evento "CoolerLCD.Reload"           reconecta sozinho; escreve status.txt
+```
+
+- `src/CoolerLcd.Core`: protocolo USB, acesso WinUSB (sem libusb), formato `.lcdanim`,
+  configurações e o laço do player (`PlayerEngine`).
+- `src/CoolerLcd.Player`: executável do player (Native AOT, EcoQoS, prioridade abaixo do normal).
+- `src/CoolerLcd.Manager`: janela, importador de imagens e biblioteca.
+- `tests/CoolerLcd.Tests`: testes xUnit com uma tela simulada.
+- `re-tools/`: scripts de engenharia reversa (disassembler, captura com Frida, envio de teste).
+
+Dados: `%LOCALAPPDATA%\CoolerLCD\` (`settings.json`, `status.txt`, `library\{id}\`).
+
+## Protocolo da tela
+
+Obtido por engenharia reversa do programa original e confirmado capturando o tráfego dele com Frida.
+O formato imita o USB Mass Storage (Bulk-Only): CBW de 31 bytes → dados → CSW de 13 bytes.
+Endpoints: OUT `0x01`, IN `0x81`. Driver: WinUSB (instalado pelo Zadig).
+
+| Comando | CDB | Dados |
+|---|---|---|
+| Consultar tamanho | `CD 00 00 00 00 03` | IN 5 bytes: largura, altura (u16 LE), `FF` |
+| Desenhar quadro | `CD 00 00 00 00 06 30 00 00 00 00 (W-1) (H-1)` | OUT: JPEG |
+| Desligar tela | `CD 00 00 00 00 04 xx` | — (não usado) |
+| Mover imagem | `FE D1 x y` | — (não usado) |
+| Gravar flash | `FB D8` / `FB D9` / `FB DA` | **nunca usar**: pode estragar o firmware |
+
+Comportamentos do firmware que custaram caro descobrir:
+
+1. **Esperar 1 s depois da consulta** antes do primeiro quadro. Sem isso o firmware dessincroniza,
+   passa a interpretar o JPEG como comandos e só volta tirando a energia da tela.
+2. **A tela mostra o quadro anterior ao último recebido.** Uma imagem parada precisa ser reenviada
+   (o player reenvia a cada 1 s).
+3. O JPEG que a tela aceitou com certeza é o do GDI+ (baseline, 4:2:0), o mesmo usado aqui.
+
+## Compilar e testar
+
+```powershell
+dotnet test CoolerLcd.slnx
+
+# Publicar (o link nativo precisa do vswhere no PATH)
+$env:PATH = "C:\Program Files (x86)\Microsoft Visual Studio\Installer;" + $env:PATH
+dotnet publish src/CoolerLcd.Player  -c Release -r win-x64 -o "$env:LOCALAPPDATA\Programs\CoolerLCD"
+dotnet publish src/CoolerLcd.Manager -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\CoolerLCD"
+```
+
+Antes de publicar, feche o player (ou chame a janela e pare a animação) para o executável não estar em uso.
+
+## Limitações
+
+- Sem modo de sensores (temperatura/uso de CPU do AIDA64) e sem MP4: só GIF e imagens.
+- O programa original e o CoolerLCD não podem usar a tela ao mesmo tempo. O atalho antigo de
+  inicialização foi movido para `backup-inicializacao/`.
