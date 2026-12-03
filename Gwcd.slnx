@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gwcd.Core/Gwcd.Core.csproj" />
+    <Project Path="src/Gwcd.Manager/Gwcd.Manager.csproj" />
+    <Project Path="src/Gwcd.Player/Gwcd.Player.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gwcd.Tests/Gwcd.Tests.csproj" />
+  </Folder>
+</Solution>

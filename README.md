@@ -3,8 +3,8 @@
 Substituto leve do `WebBrowserV22Port2020.exe` para a tela redonda de 480×480 do water cooler
 (USB `2A55:9990`, "QTKeJi SmatCool").
 
-> Instalado, o app se chama GWCD (`GWCD.exe`, `GWCDPlayer.exe`). O código e a pasta de dados ainda usam o
-> nome interno `CoolerLCD` (projetos `CoolerLcd.*`, `%LOCALAPPDATA%\CoolerLCD\`).
+> O código, os executáveis e a instalação usam o nome GWCD. Só a pasta de dados mantém o nome antigo,
+> `%LOCALAPPDATA%\CoolerLCD\`, para não precisar migrar a biblioteca de quem já usa.
 
 | | Programa original | GWCD |
 |---|---|---|
@@ -34,14 +34,14 @@ abrir a janela de novo; botão direito → **Parar a tela e sair** encerra tudo.
 GWCD.exe (janela, WinForms)                  GWCDPlayer.exe (nativo, só ícone na bandeja)
   importa GIF → JPEG 480x480 (GDI+)            lê settings.json e anim.lcdanim
   grava %LOCALAPPDATA%\CoolerLCD\  ───────►    envia quadro por WinUSB, espera, repete
-  sinaliza evento "CoolerLCD.Reload"           reconecta sozinho; escreve status.txt
+  sinaliza evento "GWCD.Reload"                reconecta sozinho; escreve status.txt
 ```
 
-- `src/CoolerLcd.Core`: protocolo USB, acesso WinUSB (sem libusb), formato `.lcdanim`,
+- `src/Gwcd.Core`: protocolo USB, acesso WinUSB (sem libusb), formato `.lcdanim`,
   configurações e o laço do player (`PlayerEngine`).
-- `src/CoolerLcd.Player`: executável do player (Native AOT, EcoQoS, prioridade abaixo do normal).
-- `src/CoolerLcd.Manager`: janela, importador de imagens e biblioteca.
-- `tests/CoolerLcd.Tests`: testes xUnit com uma tela simulada.
+- `src/Gwcd.Player`: executável do player (Native AOT, EcoQoS, prioridade abaixo do normal).
+- `src/Gwcd.Manager`: janela, importador de imagens e biblioteca.
+- `tests/Gwcd.Tests`: testes xUnit com uma tela simulada.
 - `re-tools/`: scripts de engenharia reversa (disassembler, captura com Frida, envio de teste).
 
 Dados: `%LOCALAPPDATA%\CoolerLCD\` (`settings.json`, `status.txt`, `library\{id}\`).
@@ -71,12 +71,12 @@ Comportamentos do firmware que custaram caro descobrir:
 ## Compilar e testar
 
 ```powershell
-dotnet test CoolerLcd.slnx
+dotnet test Gwcd.slnx
 
 # Publicar (o link nativo precisa do vswhere no PATH)
 $env:PATH = "C:\Program Files (x86)\Microsoft Visual Studio\Installer;" + $env:PATH
-dotnet publish src/CoolerLcd.Player  -c Release -r win-x64 -o "$env:LOCALAPPDATA\Programs\GWCD"
-dotnet publish src/CoolerLcd.Manager -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\GWCD"
+dotnet publish src/Gwcd.Player  -c Release -r win-x64 -o "$env:LOCALAPPDATA\Programs\GWCD"
+dotnet publish src/Gwcd.Manager -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\GWCD"
 ```
 
 Antes de publicar, feche o player (ou chame a janela e pare a animação) para o executável não estar em uso.
