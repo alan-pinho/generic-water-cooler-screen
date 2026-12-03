@@ -1,3 +1,4 @@
+using CoolerLcd.Core.Ipc;
 using CoolerLcd.Core.Player;
 using CoolerLcd.Core.Settings;
 using CoolerLcd.Manager.Imaging;
@@ -45,7 +46,8 @@ internal sealed class MainForm : Form
         _player = new PlayerControl(_paths);
         _settings = AppSettings.Load(_paths.SettingsFile);
 
-        Text = "CoolerLCD – tela do water cooler";
+        Text = PlayerIpc.ManagerWindowTitle;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Size = new Size(1000, 660);
         MinimumSize = new Size(840, 580);
         StartPosition = FormStartPosition.CenterScreen;
@@ -504,6 +506,17 @@ internal sealed class MainForm : Form
     }
 
     // ---------------- ciclo de vida ----------------
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        // Fechar a janela manda o app para a bandeja: quem fica lá é o player (poucos MB), não esta
+        // janela. Ele pode não estar rodando (nada selecionado, ou "Parar a tela e sair" no ícone),
+        // então é iniciado aqui; sem animação ele só espera, com o ícone para reabrir a janela.
+        // No desligamento do Windows não faz sentido subir nada.
+        if (!e.Cancel && e.CloseReason == CloseReason.UserClosing)
+            _player.StartPlayer();
+    }
 
     protected override void OnResize(EventArgs e)
     {

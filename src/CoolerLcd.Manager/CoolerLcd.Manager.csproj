@@ -8,6 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CoolerLcd</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\assets\coolerlcd.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

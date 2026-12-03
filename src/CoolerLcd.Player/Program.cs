@@ -9,7 +9,7 @@ using CoolerLcd.Core.Usb;
 namespace CoolerLcd.Player;
 
 /// <summary>
-/// Player em segundo plano: sem janela, sem decodificação de imagem, só lê JPEGs prontos do disco
+/// Player em segundo plano: só um ícone na Área de Notificação, sem decodificação de imagem, só lê JPEGs prontos do disco
 /// e manda para a tela. É o único processo que fala com o USB.
 /// </summary>
 internal static partial class Program
@@ -27,13 +27,14 @@ internal static partial class Program
         var paths = AppPaths.Default;
         Directory.CreateDirectory(paths.Root);
 
-        using var engine = new PlayerEngine(new Host(paths, reload, stop));
+        using var tray = new TrayIcon(requestStop: () => stop.Set());
+        using var engine = new PlayerEngine(new Host(paths, reload, stop, tray));
         engine.Run();
         File.WriteAllText(paths.StatusFile, new PlayerStatus(PlayerState.Idle, "Player encerrado").Serialize());
         return 0;
     }
 
-    private sealed class Host(AppPaths paths, WaitHandle reload, WaitHandle stop) : IPlayerHost
+    private sealed class Host(AppPaths paths, WaitHandle reload, WaitHandle stop, TrayIcon tray) : IPlayerHost
     {
         private readonly WaitHandle[] _handles = [stop, reload];
         private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -59,6 +60,7 @@ internal static partial class Program
 
         public void ReportStatus(PlayerStatus status)
         {
+            tray.SetStatus(status);
             try
             {
                 var tmp = paths.StatusFile + ".tmp";

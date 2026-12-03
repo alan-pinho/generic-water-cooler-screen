@@ -23,12 +23,14 @@ Abra **CoolerLCD** no Menu Iniciar.
 - **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `CoolerLCD` em
   `HKCU\...\CurrentVersion\Run`).
 
-Fechar a janela não para a tela: quem toca é o player, que fica rodando sozinho.
+Fechar a janela (botão **X**) manda o CoolerLCD para a Área de Notificação: a janela sai da memória e
+fica só o player, que continua tocando sozinho. Passe o mouse no ícone para ver o estado; clique para
+abrir a janela de novo; botão direito → **Parar a tela e sair** encerra tudo.
 
 ## Arquitetura
 
 ```
-CoolerLcd.exe (janela, WinForms)             CoolerLcdPlayer.exe (nativo, sem janela)
+CoolerLcd.exe (janela, WinForms)             CoolerLcdPlayer.exe (nativo, só ícone na bandeja)
   importa GIF → JPEG 480x480 (GDI+)            lê settings.json e anim.lcdanim
   grava %LOCALAPPDATA%\CoolerLCD\  ───────►    envia quadro por WinUSB, espera, repete
   sinaliza evento "CoolerLCD.Reload"           reconecta sozinho; escreve status.txt
