@@ -6,16 +6,16 @@ public sealed class TrayTextTests
 {
     [Fact]
     public void Tooltip_SemStatus_MostraSoONome() =>
-        Assert.Equal("CoolerLCD", TrayText.Tooltip(null));
+        Assert.Equal("GWCD", TrayText.Tooltip(null));
 
     [Fact]
     public void Tooltip_ComStatus_MostraNomeEMensagem() =>
-        Assert.Equal("CoolerLCD: Tocando na tela 480x480",
+        Assert.Equal("GWCD: Tocando na tela 480x480",
             TrayText.Tooltip(new PlayerStatus(PlayerState.Playing, "Tocando na tela 480x480")));
 
     [Fact]
     public void Tooltip_MensagemVazia_MostraSoONome() =>
-        Assert.Equal("CoolerLCD", TrayText.Tooltip(new PlayerStatus(PlayerState.Idle, "  ")));
+        Assert.Equal("GWCD", TrayText.Tooltip(new PlayerStatus(PlayerState.Idle, "  ")));
 
     [Fact]
     public void Tooltip_MensagemComQuebraDeLinha_FicaNumaLinhaSo()
@@ -23,7 +23,7 @@ public sealed class TrayTextTests
         // Mensagens de erro vêm de exceções e podem ter várias linhas; a dica do ícone é uma linha só.
         var tip = TrayText.Tooltip(new PlayerStatus(PlayerState.Error, "falhou\r\nde novo"));
 
-        Assert.Equal("CoolerLCD: falhou de novo", tip);
+        Assert.Equal("GWCD: falhou de novo", tip);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class TrayTextTests
     [Fact]
     public void Tooltip_MensagemNoLimiteExato_NaoCorta()
     {
-        var message = new string('x', TrayText.MaxTooltipLength - "CoolerLCD: ".Length);
+        var message = new string('x', TrayText.MaxTooltipLength - "GWCD: ".Length);
 
         var tip = TrayText.Tooltip(new PlayerStatus(PlayerState.Playing, message));
 

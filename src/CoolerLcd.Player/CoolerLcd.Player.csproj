@@ -6,7 +6,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>CoolerLcdPlayer</AssemblyName>
+    <AssemblyName>GWCDPlayer</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Também é o ícone da Área de Notificação (TrayIcon lê o do próprio executável). -->
     <ApplicationIcon>..\..\assets\coolerlcd.ico</ApplicationIcon>

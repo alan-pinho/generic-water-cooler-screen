@@ -7,12 +7,16 @@ using Microsoft.Win32;
 namespace CoolerLcd.Manager.Services;
 
 /// <summary>Liga a janela ao player em segundo plano.</summary>
-public sealed class PlayerControl(AppPaths paths)
+/// <param name="runKey">Chave de HKCU com a inicialização automática; os testes passam uma descartável.</param>
+public sealed class PlayerControl(AppPaths paths, string runKey = PlayerControl.WindowsRunKey)
 {
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunValue = "CoolerLCD";
+    public const string WindowsRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string RunValue = "GWCD";
 
-    public static string PlayerExe => Path.Combine(AppContext.BaseDirectory, "CoolerLcdPlayer.exe");
+    /// <summary>Nome da entrada nas versões chamadas CoolerLCD; apontava para CoolerLcdPlayer.exe.</summary>
+    public const string LegacyRunValue = "CoolerLCD";
+
+    public static string PlayerExe => Path.Combine(AppContext.BaseDirectory, "GWCDPlayer.exe");
 
     public bool PlayerExists => File.Exists(PlayerExe);
 
@@ -38,7 +42,7 @@ public sealed class PlayerControl(AppPaths paths)
     public PlayerStatus ReadStatus()
     {
         if (!PlayerIpc.IsPlayerRunning())
-            return new PlayerStatus(PlayerState.Idle, PlayerExists ? "Player parado" : "CoolerLcdPlayer.exe não encontrado");
+            return new PlayerStatus(PlayerState.Idle, PlayerExists ? "Player parado" : "GWCDPlayer.exe não encontrado");
         try
         {
             return File.Exists(paths.StatusFile)
@@ -55,16 +59,28 @@ public sealed class PlayerControl(AppPaths paths)
     {
         get
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue(RunValue) is string;
+            using var key = Registry.CurrentUser.OpenSubKey(runKey);
+            return key?.GetValue(RunValue) is string || key?.GetValue(LegacyRunValue) is string;
         }
         set
         {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            using var key = Registry.CurrentUser.CreateSubKey(runKey);
+            key.DeleteValue(LegacyRunValue, throwOnMissingValue: false);
             if (value)
                 key.SetValue(RunValue, $"\"{PlayerExe}\"");
             else
                 key.DeleteValue(RunValue, throwOnMissingValue: false);
         }
+    }
+
+    /// <summary>
+    /// Quem instalou a versão chamada CoolerLCD tem a entrada antiga, que aponta para um executável
+    /// que não existe mais: troca pela nova, mantendo a escolha de iniciar com o Windows.
+    /// </summary>
+    public void MigrateLegacyAutostart()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(runKey);
+        if (key?.GetValue(LegacyRunValue) is string)
+            StartsWithWindows = true;
     }
 }

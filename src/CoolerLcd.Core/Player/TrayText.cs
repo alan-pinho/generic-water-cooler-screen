@@ -6,7 +6,7 @@ public static class TrayText
     /// <summary>O Windows corta a dica do ícone em 127 caracteres (szTip tem 128, com o nulo).</summary>
     public const int MaxTooltipLength = 127;
 
-    public const string AppName = "CoolerLCD";
+    public const string AppName = "GWCD";
 
     /// <summary>Dica mostrada ao passar o mouse: nome do app e o estado atual do player.</summary>
     public static string Tooltip(PlayerStatus? status)

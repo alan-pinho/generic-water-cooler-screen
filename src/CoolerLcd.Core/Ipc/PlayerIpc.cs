@@ -13,7 +13,7 @@ public static class PlayerIpc
     public const string StopEvent = @"Local\CoolerLCD.Stop";
 
     /// <summary>Título da janela de gerenciamento; o ícone do player a procura por ele para não abrir duas.</summary>
-    public const string ManagerWindowTitle = "CoolerLCD – tela do water cooler";
+    public const string ManagerWindowTitle = "GWCD – tela do water cooler";
 
     /// <summary>Avisa o player (se estiver rodando) para reler as configurações.</summary>
     public static void SignalReload() => Signal(ReloadEvent);

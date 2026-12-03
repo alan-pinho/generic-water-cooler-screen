@@ -44,6 +44,7 @@ internal sealed class MainForm : Form
     {
         _library = new LibraryStore(_paths);
         _player = new PlayerControl(_paths);
+        _player.MigrateLegacyAutostart();
         _settings = AppSettings.Load(_paths.SettingsFile);
 
         Text = PlayerIpc.ManagerWindowTitle;
@@ -79,7 +80,7 @@ internal sealed class MainForm : Form
         var header = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Theme.Panel, Padding = new Padding(24, 0, 24, 0) };
         var title = new Label
         {
-            Text = "CoolerLCD", Font = Theme.Font(17, FontStyle.Bold), ForeColor = Theme.Text,
+            Text = "GWCD", Font = Theme.Font(17, FontStyle.Bold), ForeColor = Theme.Text,
             AutoSize = true, Location = new Point(22, 10),
         };
         var subtitle = new Label
@@ -359,7 +360,7 @@ internal sealed class MainForm : Form
         var supported = files.Where(f => FrameImporter.SupportedExtensions.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
         if (supported.Count == 0)
         {
-            MessageBox.Show(this, "Nenhum arquivo suportado. Use GIF, PNG, JPG ou BMP.", "CoolerLCD",
+            MessageBox.Show(this, "Nenhum arquivo suportado. Use GIF, PNG, JPG ou BMP.", TrayText.AppName,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -391,14 +392,14 @@ internal sealed class MainForm : Form
             Play(last.Id); // quem adiciona um GIF quase sempre quer vê-lo na tela
         if (errors.Count > 0)
             MessageBox.Show(this, "Alguns arquivos não puderam ser adicionados:\n\n" + string.Join("\n", errors),
-                "CoolerLCD", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TrayText.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private async Task Remove(string id, string name)
     {
         if (_busy)
             return;
-        if (MessageBox.Show(this, $"Remover \"{name}\" da biblioteca?", "CoolerLCD",
+        if (MessageBox.Show(this, $"Remover \"{name}\" da biblioteca?", TrayText.AppName,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
@@ -452,7 +453,7 @@ internal sealed class MainForm : Form
         RefreshGallery();
         UpdateCurrent();
         if (errors.Count > 0)
-            MessageBox.Show(this, string.Join("\n", errors), "CoolerLCD", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, string.Join("\n", errors), TrayText.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private async Task RunBusy(Func<Action<string, double>, Task> work)

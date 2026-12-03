@@ -3,34 +3,35 @@
 Substituto leve do `WebBrowserV22Port2020.exe` para a tela redonda de 480×480 do water cooler
 (USB `2A55:9990`, "QTKeJi SmatCool").
 
-> Os executáveis e o código ainda usam o nome interno `CoolerLCD` (`CoolerLcd.exe`, `CoolerLcdPlayer.exe`).
+> Instalado, o app se chama GWCD (`GWCD.exe`, `GWCDPlayer.exe`). O código e a pasta de dados ainda usam o
+> nome interno `CoolerLCD` (projetos `CoolerLcd.*`, `%LOCALAPPDATA%\CoolerLCD\`).
 
-| | Programa original | CoolerLCD |
+| | Programa original | GWCD |
 |---|---|---|
-| Em segundo plano | navegador Chromium (Miniblink) + FFmpeg + AIDA64 | `CoolerLcdPlayer.exe` nativo, 1,8 MB |
+| Em segundo plano | navegador Chromium (Miniblink) + FFmpeg + AIDA64 | `GWCDPlayer.exe` nativo, 2 MB |
 | Trabalho por quadro | renderizar página/vídeo, capturar, codificar JPEG | ler JPEG pronto do disco e enviar |
 | Medido tocando um GIF | — | ~0,01% de CPU, 4 MB de RAM privada, 2 threads |
 
 ## Como usar
 
-Abra **CoolerLCD** no Menu Iniciar.
+Abra **GWCD** no Menu Iniciar.
 
 - **Adicionar:** arraste GIFs (ou PNG/JPG/BMP) para a janela ou clique em **+ Adicionar GIF**.
   O arquivo é convertido uma vez e já vai para a tela.
 - **Trocar:** clique numa miniatura. **Remover:** botão direito → Remover.
 - **Ajustes:** rotação (se a tela estiver montada girada) e enquadramento (preencher ou mostrar inteira).
   Mudar um ajuste reconverte a biblioteca.
-- **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `CoolerLCD` em
-  `HKCU\...\CurrentVersion\Run`).
+- **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `GWCD` em
+  `HKCU\...\CurrentVersion\Run`; a entrada `CoolerLCD` de versões antigas é trocada sozinha).
 
-Fechar a janela (botão **X**) manda o CoolerLCD para a Área de Notificação: a janela sai da memória e
+Fechar a janela (botão **X**) manda o GWCD para a Área de Notificação: a janela sai da memória e
 fica só o player, que continua tocando sozinho. Passe o mouse no ícone para ver o estado; clique para
 abrir a janela de novo; botão direito → **Parar a tela e sair** encerra tudo.
 
 ## Arquitetura
 
 ```
-CoolerLcd.exe (janela, WinForms)             CoolerLcdPlayer.exe (nativo, só ícone na bandeja)
+GWCD.exe (janela, WinForms)                  GWCDPlayer.exe (nativo, só ícone na bandeja)
   importa GIF → JPEG 480x480 (GDI+)            lê settings.json e anim.lcdanim
   grava %LOCALAPPDATA%\CoolerLCD\  ───────►    envia quadro por WinUSB, espera, repete
   sinaliza evento "CoolerLCD.Reload"           reconecta sozinho; escreve status.txt
@@ -74,8 +75,8 @@ dotnet test CoolerLcd.slnx
 
 # Publicar (o link nativo precisa do vswhere no PATH)
 $env:PATH = "C:\Program Files (x86)\Microsoft Visual Studio\Installer;" + $env:PATH
-dotnet publish src/CoolerLcd.Player  -c Release -r win-x64 -o "$env:LOCALAPPDATA\Programs\CoolerLCD"
-dotnet publish src/CoolerLcd.Manager -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\CoolerLCD"
+dotnet publish src/CoolerLcd.Player  -c Release -r win-x64 -o "$env:LOCALAPPDATA\Programs\GWCD"
+dotnet publish src/CoolerLcd.Manager -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o "$env:LOCALAPPDATA\Programs\GWCD"
 ```
 
 Antes de publicar, feche o player (ou chame a janela e pare a animação) para o executável não estar em uso.
@@ -83,7 +84,7 @@ Antes de publicar, feche o player (ou chame a janela e pare a animação) para o
 ## Limitações
 
 - Sem modo de sensores (temperatura/uso de CPU do AIDA64) e sem MP4: só GIF e imagens.
-- O programa original e o CoolerLCD não podem usar a tela ao mesmo tempo. O atalho antigo de
+- O programa original e o GWCD não podem usar a tela ao mesmo tempo. O atalho antigo de
   inicialização foi movido para `backup-inicializacao/`.
 
 ## Licença

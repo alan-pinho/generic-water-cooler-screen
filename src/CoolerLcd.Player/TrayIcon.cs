@@ -17,7 +17,7 @@ namespace CoolerLcd.Player;
 internal sealed unsafe partial class TrayIcon : IDisposable
 {
     private const string WindowClass = "CoolerLCD.PlayerTray";
-    private const string ManagerExe = "CoolerLcd.exe";
+    private const string ManagerExe = "GWCD.exe";
 
     private const uint CallbackMessage = WM_APP + 1;
     private const uint StatusChangedMessage = WM_APP + 2;
@@ -225,7 +225,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         {
             AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, _statusLine);
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
-            AppendMenuW(menu, MF_STRING, MenuOpen, "Abrir CoolerLCD");
+            AppendMenuW(menu, MF_STRING, MenuOpen, $"Abrir {TrayText.AppName}");
             AppendMenuW(menu, MF_STRING, MenuStop, "Parar a tela e sair");
             SetMenuDefaultItem(menu, MenuOpen, 0);
 
