@@ -62,10 +62,19 @@ public sealed partial class WinUsbPipe : IUsbPipe
         {
             fixed (byte* p = data)
             {
-                if (!WinUsb_WritePipe(_winUsb, EndpointOut, p, (uint)data.Length, out var written, IntPtr.Zero))
-                    throw LastError("Falha ao enviar para a tela");
-                if (written != data.Length)
-                    throw new IOException($"Envio incompleto: {written} de {data.Length} bytes.");
+                var address = (nint)p;
+                var length = (uint)data.Length;
+                var written = StallRecovery.Run(
+                    (out uint n, out int error) =>
+                    {
+                        var ok = WinUsb_WritePipe(_winUsb, EndpointOut, (byte*)address, length, out n, IntPtr.Zero);
+                        error = ok ? 0 : Marshal.GetLastPInvokeError();
+                        return ok;
+                    },
+                    () => WinUsb_ResetPipe(_winUsb, EndpointOut),
+                    "Falha ao enviar para a tela");
+                if (written != length)
+                    throw new IOException($"Envio incompleto: {written} de {length} bytes.");
             }
         }
     }
@@ -76,9 +85,17 @@ public sealed partial class WinUsbPipe : IUsbPipe
         {
             fixed (byte* p = buffer)
             {
-                if (!WinUsb_ReadPipe(_winUsb, EndpointIn, p, (uint)buffer.Length, out var read, IntPtr.Zero))
-                    throw LastError("Falha ao ler da tela");
-                return (int)read;
+                var address = (nint)p;
+                var length = (uint)buffer.Length;
+                return (int)StallRecovery.Run(
+                    (out uint n, out int error) =>
+                    {
+                        var ok = WinUsb_ReadPipe(_winUsb, EndpointIn, (byte*)address, length, out n, IntPtr.Zero);
+                        error = ok ? 0 : Marshal.GetLastPInvokeError();
+                        return ok;
+                    },
+                    () => WinUsb_ResetPipe(_winUsb, EndpointIn),
+                    "Falha ao ler da tela");
             }
         }
     }
@@ -209,6 +226,11 @@ public sealed partial class WinUsbPipe : IUsbPipe
     [return: MarshalAs(UnmanagedType.Bool)]
     private static unsafe partial bool WinUsb_ReadPipe(IntPtr interfaceHandle, byte pipeId, byte* buffer,
         uint length, out uint transferred, IntPtr overlapped);
+
+    /// <summary>Limpa o STALL do endpoint (CLEAR_FEATURE ENDPOINT_HALT) e zera o toggle de dados.</summary>
+    [LibraryImport("winusb.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool WinUsb_ResetPipe(IntPtr interfaceHandle, byte pipeId);
 
     [LibraryImport("winusb.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
