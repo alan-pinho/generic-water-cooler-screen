@@ -39,7 +39,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private bool _added;
     private volatile string _tooltip = TrayText.Tooltip(null);
     private volatile string _statusLine = "Iniciando…";
-    private long _lastLaunchMs = long.MinValue;
+    private readonly LaunchThrottle _launchThrottle = new(intervalMs: 5000);
 
     public TrayIcon(Action requestStop)
     {
@@ -265,15 +265,12 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             return;
         }
 
-        // Cliques seguidos antes de a janela aparecer não abrem duas.
-        var now = Environment.TickCount64;
-        if (now - _lastLaunchMs < 5000)
-            return;
-
         var exe = Path.Combine(AppContext.BaseDirectory, ManagerExe);
         if (!File.Exists(exe))
             return;
-        _lastLaunchMs = now;
+        // Cliques seguidos antes de a janela aparecer não abrem duas.
+        if (!_launchThrottle.TryAcquire(Environment.TickCount64))
+            return;
         AllowSetForegroundWindow(ASFW_ANY);
         try
         {
@@ -281,7 +278,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            _lastLaunchMs = long.MinValue;
+            _launchThrottle.Reset();
         }
     }
 
