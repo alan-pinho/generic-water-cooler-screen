@@ -123,15 +123,31 @@ internal sealed class RoundPreview : Control
     }
 }
 
-/// <summary>Um item da biblioteca: miniatura redonda + nome. Clique toca na tela.</summary>
+/// <summary>
+/// Um item da biblioteca: miniatura redonda + nome. Clique toca na tela; o "×" no canto remove.
+/// </summary>
 internal sealed class Tile : Control
 {
     public const int TileWidth = 150;
     public const int TileHeight = 182;
+    private const int RemoveSize = 26;
+    private const int RemoveMargin = 6;
 
     private readonly Image? _thumb;
     private bool _hover;
+    private bool _hoverRemove;
     private bool _isCurrent;
+
+    /// <summary>Clique no cartão (fora do "×"): tocar este item, ou abrir arquivos no cartão de adicionar.</summary>
+    public event EventHandler? Activated;
+
+    /// <summary>Clique no "×" do canto.</summary>
+    public event EventHandler? RemoveRequested;
+
+    /// <summary>Área do botão de remover; vazia no cartão de adicionar, que não tem o que remover.</summary>
+    public Rectangle RemoveBounds => IsAddButton
+        ? Rectangle.Empty
+        : new Rectangle(Width - RemoveSize - RemoveMargin, RemoveMargin, RemoveSize, RemoveSize);
 
     public string ItemId { get; }
     public bool IsAddButton { get; }
@@ -160,7 +176,34 @@ internal sealed class Tile : Control
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
-    protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseLeave(EventArgs e) { _hover = _hoverRemove = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        var overRemove = RemoveBounds.Contains(e.Location);
+        if (overRemove != _hoverRemove)
+        {
+            _hoverRemove = overRemove;
+            Invalidate(RemoveBounds);
+        }
+        base.OnMouseMove(e);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left)
+            HandleLeftClick(e.Location);
+    }
+
+    /// <summary>Decide se o clique em <paramref name="point"/> é para remover ou para tocar.</summary>
+    internal void HandleLeftClick(Point point)
+    {
+        if (RemoveBounds.Contains(point))
+            RemoveRequested?.Invoke(this, EventArgs.Empty);
+        else
+            Activated?.Invoke(this, EventArgs.Empty);
+    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -200,6 +243,27 @@ internal sealed class Tile : Control
         TextRenderer.DrawText(g, Text, Theme.Font(9, _isCurrent ? FontStyle.Bold : FontStyle.Regular), label,
             _isCurrent ? Theme.Accent : Theme.Text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.EndEllipsis | TextFormatFlags.WordBreak);
+
+        if (!IsAddButton)
+            DrawRemoveButton(g);
+    }
+
+    /// <summary>"×" sempre visível, discreto; vermelho quando o mouse está sobre ele.</summary>
+    private void DrawRemoveButton(Graphics g)
+    {
+        var r = RemoveBounds;
+        using (var fill = new SolidBrush(_hoverRemove ? Theme.Error : Color.FromArgb(200, Theme.Background)))
+            g.FillEllipse(fill, r);
+        using (var border = new Pen(_hoverRemove ? Theme.Error : Theme.Border))
+            g.DrawEllipse(border, r);
+
+        var inset = r.Width * 0.33f;
+        using var cross = new Pen(_hoverRemove ? Color.White : Theme.TextMuted, 2f)
+        {
+            StartCap = LineCap.Round, EndCap = LineCap.Round,
+        };
+        g.DrawLine(cross, r.Left + inset, r.Top + inset, r.Right - inset, r.Bottom - inset);
+        g.DrawLine(cross, r.Right - inset, r.Top + inset, r.Left + inset, r.Bottom - inset);
     }
 
     private static GraphicsPath Rounded(Rectangle r, int radius)

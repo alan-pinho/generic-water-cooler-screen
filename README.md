@@ -18,7 +18,7 @@ Abra **GWCD** no Menu Iniciar.
 
 - **Adicionar:** arraste GIFs (ou PNG/JPG/BMP) para a janela ou clique em **+ Adicionar GIF**.
   O arquivo é convertido uma vez e já vai para a tela.
-- **Trocar:** clique numa miniatura. **Remover:** botão direito → Remover.
+- **Trocar:** clique numa miniatura. **Remover:** botão **×** no canto da miniatura (ou botão direito → Remover).
 - **Ajustes:** rotação (se a tela estiver montada girada) e enquadramento (preencher ou mostrar inteira).
   Mudar um ajuste reconverte a biblioteca.
 - **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `GWCD` em

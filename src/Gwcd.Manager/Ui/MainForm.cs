@@ -154,7 +154,7 @@ internal sealed class MainForm : Form
         var libTitle = new Label { Text = "BIBLIOTECA", Font = Theme.Font(9, FontStyle.Bold), ForeColor = Theme.TextMuted, AutoSize = true, Location = new Point(8, 0) };
         var libHint = new Label
         {
-            Text = "Clique para mostrar na tela  •  Arraste GIFs para cá  •  Botão direito para remover",
+            Text = "Clique para mostrar na tela  •  Arraste GIFs para cá  •  × remove",
             ForeColor = Theme.TextMuted, AutoSize = true, Location = new Point(8, 24),
         };
         var addButton = new Button();
@@ -258,17 +258,14 @@ internal sealed class MainForm : Form
         _gallery.Controls.Clear();
 
         var add = new Tile("", "Adicionar GIF", null, isAddButton: true);
-        add.Click += (_, _) => PickFiles();
+        add.Activated += (_, _) => PickFiles();
         _gallery.Controls.Add(add);
 
         foreach (var item in _library.List())
         {
             var tile = new Tile(item.Id, item.Name, LoadThumb(item.ThumbPath)) { IsCurrent = item.Id == _settings.Current };
-            tile.MouseUp += (_, e) =>
-            {
-                if (e.Button == MouseButtons.Left)
-                    Play(item.Id);
-            };
+            tile.Activated += (_, _) => Play(item.Id);
+            tile.RemoveRequested += async (_, _) => await Remove(item.Id, item.Name);
             tile.ContextMenuStrip = _tileMenu;
             _gallery.Controls.Add(tile);
         }
