@@ -162,7 +162,7 @@ internal sealed class MainForm : Form
         addButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         addButton.Click += (_, _) => PickFiles();
         libHeader.Controls.AddRange([libTitle, libHint, addButton]);
-        libHeader.Resize += (_, _) => addButton.Location = new Point(libHeader.Width - addButton.Width - 4, 8);
+        libHeader.Resize += (_, _) => HeaderLayout.Apply(libHeader, libHint, addButton);
 
         _gallery.Dock = DockStyle.Fill;
         _gallery.AutoScroll = true;

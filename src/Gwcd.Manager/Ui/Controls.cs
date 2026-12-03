@@ -285,3 +285,40 @@ internal sealed class Tile : Control
         base.Dispose(disposing);
     }
 }
+
+/// <summary>
+/// Cabeçalho da biblioteca: botão encostado à direita e a dica ocupando só o espaço à esquerda dele,
+/// quebrando linha quando falta largura (janela estreita ou escala de tela maior que 100%).
+/// </summary>
+internal static class HeaderLayout
+{
+    public const int Gap = 16;
+    private const int HintTop = 24;
+    private const int ButtonTop = 8;
+    private const int RightMargin = 4;
+    private const int BottomPadding = 8;
+    private const int MinHintWidth = 160;
+
+    public static void Apply(Control header, Label hint, Control button)
+    {
+        button.Location = new Point(header.Width - button.Width - RightMargin, ButtonTop);
+
+        // AutoSize com largura máxima: o rótulo quebra em linhas em vez de passar por baixo do botão.
+        // Sem espaço útil ao lado do botão, a dica desce para baixo dele e usa a largura toda.
+        var beside = button.Left - Gap - hint.Left;
+        if (beside >= MinHintWidth)
+        {
+            hint.Top = HintTop;
+            hint.MaximumSize = new Size(beside, 0);
+        }
+        else
+        {
+            hint.Top = button.Bottom + 6;
+            hint.MaximumSize = new Size(Math.Max(1, header.Width - hint.Left - RightMargin), 0);
+        }
+
+        var height = Math.Max(button.Bottom, hint.Bottom) + BottomPadding;
+        if (header.Height != height)
+            header.Height = height;
+    }
+}
