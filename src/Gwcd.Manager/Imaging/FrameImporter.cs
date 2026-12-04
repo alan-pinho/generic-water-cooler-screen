@@ -17,7 +17,7 @@ public sealed record ImportOptions
 
     public FitMode Fit { get; init; } = FitMode.Fill;
 
-    public int Quality { get; init; } = 85;
+    public int Quality { get; init; } = AppSettings.DefaultJpegQuality;
 
     /// <summary>Quadros maiores que isso são recomprimidos com qualidade menor.</summary>
     public int MaxFrameBytes { get; init; } = 512 * 1024;
@@ -27,7 +27,7 @@ public sealed record ImportOptions
     /// <summary>Protege contra imagens gigantes (ex.: GIF que declara 30000x30000).</summary>
     public long MaxSourcePixels { get; init; } = 4096L * 4096;
 
-    public static ImportOptions From(AppSettings s) => new() { Rotation = s.Rotation, Fit = s.Fit };
+    public static ImportOptions From(AppSettings s) => new() { Rotation = s.Rotation, Fit = s.Fit, Quality = s.JpegQuality };
 }
 
 public sealed class ImportException(string message, Exception? inner = null) : Exception(message, inner);

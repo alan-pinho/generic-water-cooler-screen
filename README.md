@@ -19,14 +19,17 @@ Abra **GWCD** no Menu Iniciar.
 - **Adicionar:** arraste GIFs (ou PNG/JPG/BMP) para a janela ou clique em **+ Adicionar GIF**.
   O arquivo é convertido uma vez e já vai para a tela.
 - **Trocar:** clique numa miniatura. **Remover:** botão **×** no canto da miniatura (ou botão direito → Remover).
-- **Ajustes:** rotação (se a tela estiver montada girada) e enquadramento (preencher ou mostrar inteira).
-  Mudar um ajuste reconverte a biblioteca.
-- **Tocar ao ligar o PC:** caixa de seleção na janela (entrada `GWCD` em
-  `HKCU\...\CurrentVersion\Run`; a entrada `CoolerLCD` de versões antigas é trocada sozinha).
+- **⚙ Configurações** (botão no cabeçalho; abrem no lugar da biblioteca, com Salvar e Voltar; Voltar descarta o que não foi salvo):
+  - **Rotação** (se a tela estiver montada girada), **enquadramento** (preencher ou mostrar inteira) e
+    **qualidade da imagem** (JPEG de 60 a 95; mais alta fica mais nítida, mas cada quadro é maior).
+    Mudar qualquer um dos três reconverte a biblioteca.
+  - **Ao fechar a janela:** continuar tocando na bandeja (padrão) ou parar a tela e sair.
+  - **Tocar ao ligar o PC** (entrada `GWCD` em `HKCU\...\CurrentVersion\Run`; a entrada `CoolerLCD`
+    de versões antigas é trocada sozinha).
 
-Fechar a janela (botão **X**) manda o GWCD para a Área de Notificação: a janela sai da memória e
-fica só o player, que continua tocando sozinho. Passe o mouse no ícone para ver o estado; clique para
-abrir a janela de novo; botão direito → **Parar a tela e sair** encerra tudo.
+Por padrão, fechar a janela (botão **X**) manda o GWCD para a Área de Notificação: a janela sai da
+memória e fica só o player, que continua tocando sozinho. Passe o mouse no ícone para ver o estado;
+clique para abrir a janela de novo; botão direito → **Parar a tela e sair** encerra tudo.
 
 ## Arquitetura
 

@@ -5,7 +5,7 @@ namespace Gwcd.Core.Settings;
 
 /// <summary>
 /// Pastas do aplicativo. Tudo fica em %LOCALAPPDATA%\CoolerLCD:
-///   settings.json        configurações (o que tocar, rotação, enquadramento)
+///   settings.json        configurações (o que tocar, rotação, enquadramento, qualidade...)
 ///   status.txt           estado do player, escrito por ele e lido pela janela
 ///   library\{id}\        um item: source.* (original), anim.lcdanim, thumb.png, name.txt
 /// </summary>
@@ -49,8 +49,21 @@ public enum FitMode
     Fit,
 }
 
+/// <summary>O que acontece quando o usuário fecha a janela no X.</summary>
+public enum CloseAction
+{
+    /// <summary>A tela continua tocando; o app fica no ícone da bandeja.</summary>
+    KeepPlaying,
+    /// <summary>Para a tela e encerra tudo, inclusive o ícone da bandeja.</summary>
+    StopAndExit,
+}
+
 public sealed record AppSettings
 {
+    public const int DefaultJpegQuality = 85;
+    public const int MinJpegQuality = 50;
+    public const int MaxJpegQuality = 95;
+
     /// <summary>Item da biblioteca que está tocando, ou null para nenhum.</summary>
     public string? Current { get; init; }
 
@@ -59,6 +72,14 @@ public sealed record AppSettings
 
     public FitMode Fit { get; init; } = FitMode.Fill;
 
+    /// <summary>
+    /// Qualidade JPEG dos quadros mandados para a tela. Mais alta fica mais nítida, mas cada
+    /// quadro é maior (mais tempo de USB por quadro).
+    /// </summary>
+    public int JpegQuality { get; init; } = DefaultJpegQuality;
+
+    public CloseAction OnClose { get; init; } = CloseAction.KeepPlaying;
+
     public static readonly AppSettings Empty = new();
 
     public AppSettings Normalized() => this with
@@ -66,7 +87,16 @@ public sealed record AppSettings
         Current = LibraryId.IsValid(Current) ? Current : null,
         Rotation = Rotation is 90 or 180 or 270 ? Rotation : 0,
         Fit = Enum.IsDefined(Fit) ? Fit : FitMode.Fill,
+        JpegQuality = JpegQuality is >= MinJpegQuality and <= MaxJpegQuality ? JpegQuality : DefaultJpegQuality,
+        OnClose = Enum.IsDefined(OnClose) ? OnClose : CloseAction.KeepPlaying,
     };
+
+    /// <summary>
+    /// True quando a mudança afeta os quadros já convertidos (eles ficam com rotação,
+    /// enquadramento e qualidade "gravados") e a biblioteca precisa ser reconvertida.
+    /// </summary>
+    public bool ChangesConversion(AppSettings other) =>
+        Rotation != other.Rotation || Fit != other.Fit || JpegQuality != other.JpegQuality;
 
     /// <summary>Lê as configurações. Arquivo ausente ou corrompido vira o padrão, nunca exceção.</summary>
     public static AppSettings Load(string path)

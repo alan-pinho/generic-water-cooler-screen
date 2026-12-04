@@ -19,12 +19,18 @@ internal static class Theme
 
     private static readonly Dictionary<(float, FontStyle), Font> Fonts = [];
 
-    /// <summary>Fontes em cache: são usadas em todo OnPaint e cada uma segura um recurso GDI.</summary>
+    /// <summary>
+    /// Fontes em cache: são usadas em todo OnPaint e cada uma segura um recurso GDI. Com trava porque
+    /// os testes criam controles em várias threads ao mesmo tempo (o app em si só usa a thread da UI).
+    /// </summary>
     public static Font Font(float size, FontStyle style = FontStyle.Regular)
     {
-        if (!Fonts.TryGetValue((size, style), out var font))
-            Fonts[(size, style)] = font = new Font("Segoe UI", size, style);
-        return font;
+        lock (Fonts)
+        {
+            if (!Fonts.TryGetValue((size, style), out var font))
+                Fonts[(size, style)] = font = new Font("Segoe UI", size, style);
+            return font;
+        }
     }
 }
 
@@ -320,5 +326,24 @@ internal static class HeaderLayout
         var height = Math.Max(button.Bottom, hint.Bottom) + BottomPadding;
         if (header.Height != height)
             header.Height = height;
+    }
+}
+
+/// <summary>Alinha pelo centro vertical os itens de uma linha (FlowLayoutPanel), usando a margem de cima.</summary>
+internal static class RowLayout
+{
+    /// <summary>
+    /// Centraliza <paramref name="items"/> na altura de <paramref name="reference"/>. Calculado a
+    /// partir das alturas reais, e não de margens fixas, para continuar alinhado com outra escala
+    /// de tela ou quando o texto quebra em duas linhas.
+    /// </summary>
+    public static void CenterOn(Control reference, params Control[] items)
+    {
+        foreach (var item in items)
+        {
+            var top = reference.Margin.Top + (reference.Height - item.Height) / 2;
+            if (item.Margin.Top != top)
+                item.Margin = item.Margin with { Top = top };
+        }
     }
 }

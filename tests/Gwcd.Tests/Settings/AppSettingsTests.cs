@@ -45,6 +45,53 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void SalvarECarregar_PreservaQualidadeEAcaoAoFechar()
+    {
+        var settings = new AppSettings { JpegQuality = 60, OnClose = CloseAction.StopAndExit };
+        settings.Save(SettingsFile);
+
+        Assert.Equal(settings, AppSettings.Load(SettingsFile));
+    }
+
+    [Fact]
+    public void Load_ArquivoDeVersaoAnterior_UsaPadraoNasOpcoesNovas()
+    {
+        // settings.json gravado antes de existir a janela de configurações.
+        File.WriteAllText(SettingsFile, "{ \"rotation\": 90, \"fit\": \"Fit\" }");
+
+        var loaded = AppSettings.Load(SettingsFile);
+
+        Assert.Equal(90, loaded.Rotation);
+        Assert.Equal(AppSettings.DefaultJpegQuality, loaded.JpegQuality);
+        Assert.Equal(CloseAction.KeepPlaying, loaded.OnClose);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    [InlineData(100)]
+    [InlineData(-5)]
+    public void Load_QualidadeForaDaFaixa_VoltaAoPadrao(int quality)
+    {
+        File.WriteAllText(SettingsFile, $"{{ \"jpegQuality\": {quality} }}");
+
+        Assert.Equal(AppSettings.DefaultJpegQuality, AppSettings.Load(SettingsFile).JpegQuality);
+    }
+
+    [Fact]
+    public void ChangesConversion_SoRotacaoEnquadramentoEQualidade()
+    {
+        // Só essas mudam os quadros já convertidos; trocar o resto não pode reconverter a biblioteca.
+        var s = new AppSettings();
+
+        Assert.True(s.ChangesConversion(s with { Rotation = 90 }));
+        Assert.True(s.ChangesConversion(s with { Fit = FitMode.Fit }));
+        Assert.True(s.ChangesConversion(s with { JpegQuality = 60 }));
+        Assert.False(s.ChangesConversion(s with { OnClose = CloseAction.StopAndExit }));
+        Assert.False(s.ChangesConversion(s with { Current = LibraryId.New() }));
+    }
+
+    [Fact]
     public void Load_RotacaoForaDeMultiplosDe90_ViraZero()
     {
         File.WriteAllText(SettingsFile, "{ \"rotation\": 45 }");

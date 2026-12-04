@@ -4,6 +4,7 @@ using Gwcd.Core.Settings;
 using Gwcd.Manager.Imaging;
 using Gwcd.Manager.Library;
 using Gwcd.Manager.Services;
+using static Gwcd.Manager.Ui.Widgets;
 
 namespace Gwcd.Manager.Ui;
 
@@ -13,11 +14,6 @@ namespace Gwcd.Manager.Ui;
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private static readonly (string Label, int Degrees)[] Rotations =
-        [("0° (normal)", 0), ("90°", 90), ("180° (de cabeça para baixo)", 180), ("270°", 270)];
-    private static readonly (string Label, FitMode Mode)[] Fits =
-        [("Preencher a tela (corta as bordas)", FitMode.Fill), ("Mostrar inteira (bordas pretas)", FitMode.Fit)];
-
     private readonly AppPaths _paths = AppPaths.Default;
     private readonly LibraryStore _library;
     private readonly PlayerControl _player;
@@ -28,9 +24,9 @@ internal sealed class MainForm : Form
     private readonly RoundPreview _preview = new();
     private readonly Label _currentName = new();
     private readonly Button _stopButton = new();
-    private readonly ComboBox _rotation = new();
-    private readonly ComboBox _fit = new();
-    private readonly CheckBox _autostart = new();
+    private readonly Button _settingsButton = new();
+    private readonly Panel _content = new() { Dock = DockStyle.Fill };
+    private SettingsPage? _settingsPage;
     private readonly FlowLayoutPanel _gallery = new();
     private readonly Panel _progressPanel = new();
     private readonly ProgressBar _progress = new();
@@ -38,7 +34,6 @@ internal sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 1500 };
     private readonly ContextMenuStrip _tileMenu = new();
     private bool _busy;
-    private bool _loadingSettings;
 
     public MainForm()
     {
@@ -58,7 +53,6 @@ internal sealed class MainForm : Form
         AllowDrop = true;
 
         BuildLayout();
-        LoadSettingsIntoControls();
         RefreshGallery();
         UpdateCurrent();
         WireDragAndDrop(this);
@@ -91,7 +85,7 @@ internal sealed class MainForm : Form
         var status = new FlowLayoutPanel
         {
             Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false, Padding = new Padding(0, 26, 0, 0), BackColor = Theme.Panel,
+            WrapContents = false, Padding = new Padding(0, 17, 0, 0), BackColor = Theme.Panel,
         };
         _statusDot.Text = "●";
         _statusDot.AutoSize = true;
@@ -99,12 +93,25 @@ internal sealed class MainForm : Form
         _statusDot.Margin = new Padding(0, 0, 4, 0);
         _statusText.AutoSize = true;
         _statusText.MaximumSize = new Size(420, 0);
-        _statusText.Margin = new Padding(0, 3, 0, 0);
+        _statusText.Margin = new Padding(0, 0, 20, 0);
         _statusText.ForeColor = Theme.Text;
-        status.Controls.AddRange([_statusDot, _statusText]);
+        StyleButton(_settingsButton, "⚙  Configurações", primary: false);
+        _settingsButton.Width = 160;
+        _settingsButton.Margin = new Padding(0);
+        // Com as configurações abertas o botão fica destacado (não desativado: o cinza de desativado
+        // some no fundo escuro) e clicar nele de novo volta para a biblioteca.
+        _settingsButton.Click += (_, _) =>
+        {
+            if (_settingsPage is null)
+                OpenSettings();
+            else
+                CloseSettings();
+        };
+        status.Controls.AddRange([_statusDot, _statusText, _settingsButton]);
+        RowLayout.CenterOn(_settingsButton, _statusDot, _statusText);
         header.Controls.AddRange([status, title, subtitle]);
 
-        // Coluna esquerda: o que está na tela + ajustes
+        // Coluna esquerda: o que está na tela
         var left = new FlowLayoutPanel
         {
             Dock = DockStyle.Left, Width = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false,
@@ -126,27 +133,6 @@ internal sealed class MainForm : Form
         _stopButton.Width = 270;
         _stopButton.Click += (_, _) => Play(null);
         left.Controls.Add(_stopButton);
-
-        left.Controls.Add(SectionLabel("AJUSTES", top: 22));
-        left.Controls.Add(FieldLabel("Rotação da imagem"));
-        StyleCombo(_rotation, Rotations.Select(r => r.Label));
-        _rotation.SelectedIndexChanged += async (_, _) => await OnConversionSettingChanged();
-        left.Controls.Add(_rotation);
-        left.Controls.Add(FieldLabel("Enquadramento"));
-        StyleCombo(_fit, Fits.Select(f => f.Label));
-        _fit.SelectedIndexChanged += async (_, _) => await OnConversionSettingChanged();
-        left.Controls.Add(_fit);
-
-        _autostart.Text = "Tocar automaticamente ao ligar o PC";
-        _autostart.AutoSize = true;
-        _autostart.ForeColor = Theme.Text;
-        _autostart.Margin = new Padding(0, 16, 0, 0);
-        _autostart.CheckedChanged += (_, _) =>
-        {
-            if (!_loadingSettings)
-                _player.StartsWithWindows = _autostart.Checked;
-        };
-        left.Controls.Add(_autostart);
 
         // Área da biblioteca
         var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 20, 24, 12), BackColor = Theme.Background };
@@ -197,58 +183,15 @@ internal sealed class MainForm : Form
         };
         _tileMenu.Items.AddRange([playItem, removeItem]);
 
-        Controls.Add(right);
-        Controls.Add(left);
+        // Biblioteca + coluna esquerda ficam num painel só, que some enquanto as configurações estão abertas.
+        _content.Controls.Add(right);
+        _content.Controls.Add(left);
+        Controls.Add(_content);
         Controls.Add(_progressPanel);
         Controls.Add(header);
     }
 
-    private static Label SectionLabel(string text, int top = 0) => new()
-    {
-        Text = text, Font = Theme.Font(9, FontStyle.Bold), ForeColor = Theme.TextMuted,
-        AutoSize = true, Margin = new Padding(0, top, 0, 4),
-    };
-
-    private static Label FieldLabel(string text) => new()
-    {
-        Text = text, ForeColor = Theme.Text, AutoSize = true, Margin = new Padding(0, 10, 0, 4),
-    };
-
-    private static void StyleCombo(ComboBox combo, IEnumerable<string> items)
-    {
-        combo.DropDownStyle = ComboBoxStyle.DropDownList;
-        combo.FlatStyle = FlatStyle.Flat;
-        combo.BackColor = Theme.Panel;
-        combo.ForeColor = Theme.Text;
-        combo.Width = 270;
-        combo.Items.AddRange(items.Cast<object>().ToArray());
-    }
-
-    private static void StyleButton(Button b, string text, bool primary)
-    {
-        b.Text = text;
-        b.FlatStyle = FlatStyle.Flat;
-        b.FlatAppearance.BorderColor = primary ? Theme.Accent : Theme.Border;
-        b.FlatAppearance.BorderSize = 1;
-        b.BackColor = primary ? Theme.Accent : Theme.Panel;
-        b.ForeColor = primary ? Color.Black : Theme.Text;
-        b.Font = Theme.Font(10, FontStyle.Bold);
-        b.Height = 38;
-        b.Width = 180;
-        b.Cursor = Cursors.Hand;
-    }
-
     // ---------------- estado ----------------
-
-    private void LoadSettingsIntoControls()
-    {
-        _loadingSettings = true;
-        _rotation.SelectedIndex = Math.Max(0, Array.FindIndex(Rotations, r => r.Degrees == _settings.Rotation));
-        _fit.SelectedIndex = Math.Max(0, Array.FindIndex(Fits, f => f.Mode == _settings.Fit));
-        _autostart.Checked = _player.StartsWithWindows;
-        _preview.Fit = _settings.Fit;
-        _loadingSettings = false;
-    }
 
     private void RefreshGallery()
     {
@@ -322,6 +265,7 @@ internal sealed class MainForm : Form
             _ => Theme.TextMuted,
         };
         _statusText.Text = status.Message;
+        RowLayout.CenterOn(_settingsButton, _statusDot, _statusText); // a mensagem pode quebrar linha
     }
 
     // ---------------- ações ----------------
@@ -410,23 +354,60 @@ internal sealed class MainForm : Form
         RefreshGallery();
     }
 
-    private async Task OnConversionSettingChanged()
+    /// <summary>Mostra as configurações no lugar da biblioteca, na própria janela.</summary>
+    private void OpenSettings()
     {
-        if (_loadingSettings || _rotation.SelectedIndex < 0 || _fit.SelectedIndex < 0)
+        if (_busy || _settingsPage is not null)
             return;
-        var updated = _settings with
-        {
-            Rotation = Rotations[_rotation.SelectedIndex].Degrees,
-            Fit = Fits[_fit.SelectedIndex].Mode,
-        };
+        _settingsPage = new SettingsPage(_settings, _player.StartsWithWindows);
+        _settingsPage.Saved += async (_, _) => await SaveSettings();
+        _settingsPage.BackRequested += (_, _) => CloseSettings();
+        SetActive(_settingsButton, true);
+        _content.Visible = false;
+        Controls.Add(_settingsPage);
+        _settingsPage.BringToFront(); // o Dock = Fill tem de ser resolvido depois do cabeçalho
+        _settingsPage.Focus();
+        _preview.StopAnimation();
+    }
+
+    private void CloseSettings()
+    {
+        if (_settingsPage is null)
+            return;
+        Controls.Remove(_settingsPage);
+        _settingsPage.Dispose();
+        _settingsPage = null;
+        _content.Visible = true;
+        SetActive(_settingsButton, false);
+        if (WindowState != FormWindowState.Minimized)
+            _preview.StartAnimation();
+    }
+
+    private async Task SaveSettings()
+    {
+        if (_settingsPage is null)
+            return;
+        var autostart = _settingsPage.StartsWithWindows;
+        var updated = _settingsPage.Result with { Current = _settings.Current };
+        CloseSettings();
+
+        if (autostart != _player.StartsWithWindows)
+            _player.StartsWithWindows = autostart;
         if (updated == _settings)
             return;
+        var rebuild = updated.ChangesConversion(_settings);
         _settings = updated;
         _settings.Save(_paths.SettingsFile);
+        if (rebuild)
+            await RebuildLibrary();
+    }
+
+    /// <summary>Rotação, enquadramento e qualidade ficam "gravados" nos quadros: reconverte tudo.</summary>
+    private async Task RebuildLibrary()
+    {
         _preview.Fit = _settings.Fit;
         _preview.Invalidate();
 
-        // Rotação e enquadramento ficam "gravados" nos quadros: reconverter a biblioteca toda.
         var items = _library.List();
         var options = ImportOptions.From(_settings);
         var errors = new List<string>();
@@ -435,7 +416,7 @@ internal sealed class MainForm : Form
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                var prefix = $"Aplicando ajustes ({i + 1}/{items.Count}) {item.Name}…";
+                var prefix = $"Aplicando configurações ({i + 1}/{items.Count}) {item.Name}…";
                 try
                 {
                     await Task.Run(() => _library.Build(item, options, new Progress<double>(p => report(prefix, p))));
@@ -457,7 +438,7 @@ internal sealed class MainForm : Form
     {
         _busy = true;
         UseWaitCursor = true;
-        _rotation.Enabled = _fit.Enabled = _gallery.Enabled = false;
+        _settingsButton.Enabled = _gallery.Enabled = false;
         _progressPanel.Visible = true;
         void Report(string text, double fraction)
         {
@@ -471,7 +452,7 @@ internal sealed class MainForm : Form
         finally
         {
             _progressPanel.Visible = false;
-            _rotation.Enabled = _fit.Enabled = _gallery.Enabled = true;
+            _settingsButton.Enabled = _gallery.Enabled = true;
             UseWaitCursor = false;
             _busy = false;
         }
@@ -508,19 +489,25 @@ internal sealed class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        // No desligamento do Windows não faz sentido subir nem parar nada.
+        if (e.Cancel || e.CloseReason != CloseReason.UserClosing)
+            return;
+        if (_settings.OnClose == CloseAction.StopAndExit)
+        {
+            _player.StopPlayer();
+            return;
+        }
         // Fechar a janela manda o app para a bandeja: quem fica lá é o player (poucos MB), não esta
         // janela. Ele pode não estar rodando (nada selecionado, ou "Parar a tela e sair" no ícone),
         // então é iniciado aqui; sem animação ele só espera, com o ícone para reabrir a janela.
-        // No desligamento do Windows não faz sentido subir nada.
-        if (!e.Cancel && e.CloseReason == CloseReason.UserClosing)
-            _player.StartPlayer();
+        _player.StartPlayer();
     }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        // Minimizada não gasta CPU animando a pré-visualização.
-        if (WindowState == FormWindowState.Minimized)
+        // Minimizada (ou escondida atrás das configurações) não gasta CPU animando a pré-visualização.
+        if (WindowState == FormWindowState.Minimized || _settingsPage is not null)
             _preview.StopAnimation();
         else
             _preview.StartAnimation();
