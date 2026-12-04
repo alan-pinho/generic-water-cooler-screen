@@ -1,4 +1,5 @@
 using Gwcd.Core.Animation;
+using Gwcd.Core.Usb;
 using Gwcd.Core.Player;
 using Gwcd.Tests.Fakes;
 using static Gwcd.Tests.Fakes.TestAnimations;
@@ -140,6 +141,45 @@ public sealed class PlayerEngineTests : IDisposable
         engine.Step();
 
         Assert.Contains("em uso", _host.Statuses[^1].Message);
+    }
+
+    /// <summary>Tela travada de verdade: aceita abrir, mas toda transferência estoura o tempo.</summary>
+    private sealed class FrozenScreen : IUsbPipe
+    {
+        public void Write(ReadOnlySpan<byte> data) => throw new UsbTransferException(UsbTransferException.ErrorSemTimeout);
+        public int Read(Span<byte> buffer) => throw new UsbTransferException(UsbTransferException.ErrorSemTimeout);
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void TelaParouDeResponder_StatusDizOQueFazerSemTextoTecnico()
+    {
+        using var engine = Engine(Anim("a.lcdanim", [50]));
+        _host.DeviceFactory = () => new FrozenScreen();
+
+        Steps(engine, 2);
+
+        var status = Assert.Single(_host.Statuses); // continua tentando, mas sem piscar o status
+        Assert.Equal(PlayerState.NoDevice, status.State);
+        Assert.Contains("cabo USB", status.Message);
+        Assert.DoesNotContain("semáforo", status.Message);
+        Assert.DoesNotContain(": ", status.Message); // sem "Conexão perdida: Falha ao enviar: ..." encadeado
+    }
+
+    [Fact]
+    public void TelaForaDeSincronia_StatusNaoMostraDetalheDeProtocolo()
+    {
+        var screen = new FakeScreen();
+        using var engine = Engine(Anim("a.lcdanim", [50, 50]), screen);
+
+        engine.Step();
+        screen.CorruptNextCsw = true;
+        engine.Step();
+
+        var status = _host.Statuses[^1];
+        Assert.Equal(PlayerState.NoDevice, status.State);
+        Assert.DoesNotContain("esperado", status.Message);
+        Assert.Contains("Reconectando", status.Message);
     }
 
     [Fact]

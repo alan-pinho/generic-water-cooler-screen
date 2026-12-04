@@ -4,7 +4,7 @@ namespace Gwcd.Tests.Protocol;
 
 public sealed class StallRecoveryTests
 {
-    private const int ErrorSemTimeout = 121; // o que o WinUSB devolve quando o tempo limite estoura
+    private const int ErrorSemTimeout = UsbTransferException.ErrorSemTimeout;
 
     /// <summary>Transferência simulada: cada item é o resultado de uma tentativa (0 = sucesso).</summary>
     private sealed class ScriptedTransfer(params int[] results)
@@ -21,7 +21,7 @@ public sealed class StallRecoveryTests
 
         public void ClearHalt() => Clears++;
 
-        public uint Run() => StallRecovery.Run(Attempt, ClearHalt, "Falha ao ler da tela");
+        public uint Run() => StallRecovery.Run(Attempt, ClearHalt);
     }
 
     [Fact]
@@ -49,12 +49,12 @@ public sealed class StallRecoveryTests
     {
         var t = new ScriptedTransfer(Enumerable.Repeat(StallRecovery.ErrorGenFailure, 10).ToArray());
 
-        var e = Assert.Throws<IOException>(() => t.Run());
+        var e = Assert.Throws<UsbTransferException>(() => t.Run());
 
         Assert.Equal(StallRecovery.MaxAttempts, t.Attempts);
         // A última limpeza importa: sem ela a próxima conexão começaria com o endpoint travado.
         Assert.Equal(StallRecovery.MaxAttempts, t.Clears);
-        Assert.StartsWith("Falha ao ler da tela", e.Message);
+        Assert.Equal(StallRecovery.ErrorGenFailure, e.Win32Error);
     }
 
     [Fact]
@@ -64,7 +64,8 @@ public sealed class StallRecoveryTests
         // reconexão; reenviar uma escrita que talvez tenha chegado em parte pode piorar.
         var t = new ScriptedTransfer(ErrorSemTimeout, 0);
 
-        Assert.Throws<IOException>(() => t.Run());
+        var e = Assert.Throws<UsbTransferException>(() => t.Run());
+        Assert.Equal(ErrorSemTimeout, e.Win32Error);
         Assert.Equal(1, t.Attempts);
         Assert.Equal(0, t.Clears);
     }
@@ -74,7 +75,7 @@ public sealed class StallRecoveryTests
     {
         var t = new ScriptedTransfer(StallRecovery.ErrorGenFailure, ErrorSemTimeout, 0);
 
-        Assert.Throws<IOException>(() => t.Run());
+        Assert.Throws<UsbTransferException>(() => t.Run());
         Assert.Equal(2, t.Attempts);
         Assert.Equal(1, t.Clears);
     }

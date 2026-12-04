@@ -111,7 +111,7 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         catch (IOException e)
         {
             DropDevice();
-            Report(PlayerState.NoDevice, $"Conexão com a tela perdida: {e.Message}");
+            Report(PlayerState.NoDevice, DescribeDeviceError(e));
             return Continue(host.Wait(RetryDelayMs));
         }
 
@@ -173,7 +173,7 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         }
         if (pipe is null)
         {
-            Report(PlayerState.NoDevice, "Tela não encontrada");
+            Report(PlayerState.NoDevice, "Tela não encontrada. Confira se o cabo USB dela está conectado.");
             return false;
         }
 
@@ -183,13 +183,23 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         }
         catch (IOException e)
         {
-            Report(PlayerState.NoDevice, $"A tela não respondeu: {e.Message}");
+            Report(PlayerState.NoDevice, DescribeDeviceError(e));
             return false;
         }
         _frame = 0;
         _nextDue = host.NowMs;
         return true;
     }
+
+    /// <summary>
+    /// Texto para o usuário: o que aconteceu e o que fazer. As falhas de USB já vêm assim
+    /// (<see cref="UsbTransferException"/>); detalhes de protocolo não ajudam quem lê.
+    /// </summary>
+    public static string DescribeDeviceError(IOException e) => e switch
+    {
+        LcdProtocolException => "A tela respondeu de forma inesperada. Reconectando…",
+        _ => e.Message,
+    };
 
     private void DropDevice()
     {

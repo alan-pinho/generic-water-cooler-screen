@@ -50,7 +50,7 @@ Dados: `%LOCALAPPDATA%\CoolerLCD\` (`settings.json`, `status.txt`, `library\{id}
 
 Obtido por engenharia reversa do programa original e confirmado capturando o tráfego dele com Frida.
 O formato imita o USB Mass Storage (Bulk-Only): CBW de 31 bytes → dados → CSW de 13 bytes.
-Endpoints: OUT `0x01`, IN `0x81`. Driver: WinUSB (instalado pelo Zadig).
+Endpoints: OUT `0x01`, IN `0x81`. Driver: WinUSB, instalado automaticamente pelo Windows (a tela traz descritores MS OS que pedem o `winusb.inf` nativo; não precisa de Zadig).
 
 | Comando | CDB | Dados |
 |---|---|---|

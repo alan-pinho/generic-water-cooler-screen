@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Gwcd.Core.Protocol;
 using Microsoft.Win32.SafeHandles;
@@ -6,7 +5,8 @@ using Microsoft.Win32.SafeHandles;
 namespace Gwcd.Core.Usb;
 
 /// <summary>
-/// Fala com a tela pelo driver WinUSB (o instalado pelo Zadig), sem libusb.
+/// Fala com a tela pelo driver WinUSB (o Windows o instala sozinho, pelos descritores MS OS da
+/// própria tela), sem libusb.
 /// </summary>
 public sealed partial class WinUsbPipe : IUsbPipe
 {
@@ -40,14 +40,15 @@ public sealed partial class WinUsbPipe : IUsbPipe
             file.Dispose();
             throw new IOException(err == ErrorAccessDenied
                 ? "A tela está em uso por outro programa (feche o WebBrowserV22Port2020)."
-                : $"Não foi possível abrir a tela: {new Win32Exception(err).Message}");
+                : new UsbTransferException(err).Message);
         }
 
         if (!WinUsb_Initialize(file, out var winUsb))
         {
             var err = Marshal.GetLastPInvokeError();
             file.Dispose();
-            throw new IOException($"Falha ao iniciar o WinUSB (o driver está instalado?): {new Win32Exception(err).Message}");
+            throw new IOException(
+                $"O Windows não conseguiu iniciar a comunicação com a tela. Desconecte e reconecte o cabo USB dela. (erro {err})");
         }
 
         var pipe = new WinUsbPipe(file, winUsb);
@@ -71,10 +72,9 @@ public sealed partial class WinUsbPipe : IUsbPipe
                         error = ok ? 0 : Marshal.GetLastPInvokeError();
                         return ok;
                     },
-                    () => WinUsb_ResetPipe(_winUsb, EndpointOut),
-                    "Falha ao enviar para a tela");
+                    () => WinUsb_ResetPipe(_winUsb, EndpointOut));
                 if (written != length)
-                    throw new IOException($"Envio incompleto: {written} de {length} bytes.");
+                    throw new IOException($"A tela aceitou só {written} de {length} bytes do quadro. Tentando de novo…");
             }
         }
     }
@@ -94,8 +94,7 @@ public sealed partial class WinUsbPipe : IUsbPipe
                         error = ok ? 0 : Marshal.GetLastPInvokeError();
                         return ok;
                     },
-                    () => WinUsb_ResetPipe(_winUsb, EndpointIn),
-                    "Falha ao ler da tela");
+                    () => WinUsb_ResetPipe(_winUsb, EndpointIn));
             }
         }
     }
@@ -113,13 +112,7 @@ public sealed partial class WinUsbPipe : IUsbPipe
     private void SetTimeout(byte endpoint, uint ms)
     {
         if (!WinUsb_SetPipePolicy(_winUsb, endpoint, PipeTransferTimeout, sizeof(uint), ref ms))
-            throw LastError("Falha ao configurar o timeout USB");
-    }
-
-    private static IOException LastError(string what)
-    {
-        var err = Marshal.GetLastPInvokeError();
-        return new IOException($"{what}: {new Win32Exception(err).Message}");
+            throw new UsbTransferException(Marshal.GetLastPInvokeError());
     }
 
     /// <summary>Procura a tela entre as interfaces de dispositivo USB presentes.</summary>
