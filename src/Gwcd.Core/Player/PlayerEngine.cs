@@ -1,4 +1,5 @@
 using Gwcd.Core.Animation;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Protocol;
 using Gwcd.Core.Usb;
 
@@ -15,6 +16,9 @@ public enum Wake
 public interface IPlayerHost
 {
     long NowMs { get; }
+
+    /// <summary>Textos no idioma atual (pode mudar quando a janela pede para recarregar).</summary>
+    Texts Texts { get; }
 
     /// <summary>Espera até <paramref name="ms"/> ms ou até a janela pedir para recarregar/parar.</summary>
     Wake Wait(int ms);
@@ -43,12 +47,12 @@ public readonly record struct PlayerStatus(PlayerState State, string Message)
 {
     public string Serialize() => $"{State}\n{Message}";
 
-    public static PlayerStatus Parse(string text)
+    public static PlayerStatus Parse(string text, Texts t)
     {
         var parts = text.Split('\n', 2);
         return Enum.TryParse<PlayerState>(parts[0].Trim(), out var s)
             ? new PlayerStatus(s, parts.Length > 1 ? parts[1].Trim() : "")
-            : new PlayerStatus(PlayerState.Error, "Estado desconhecido");
+            : new PlayerStatus(PlayerState.Error, t.UnknownState);
     }
 }
 
@@ -105,17 +109,17 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         {
             // Arquivo corrompido: parar de tocar em vez de mandar lixo para a tela.
             CloseAnimation();
-            Report(PlayerState.Error, $"Animação corrompida: {e.Message}");
+            Report(PlayerState.Error, host.Texts.AnimationDamaged);
             return Continue(host.Wait(IdleWaitMs));
         }
         catch (IOException e)
         {
             DropDevice();
-            Report(PlayerState.NoDevice, DescribeDeviceError(e));
+            Report(PlayerState.NoDevice, DescribeDeviceError(e, host.Texts));
             return Continue(host.Wait(RetryDelayMs));
         }
 
-        Report(PlayerState.Playing, $"Tocando na tela {_device.Size}");
+        Report(PlayerState.Playing, host.Texts.Playing(_device.Size.ToString()));
 
         var delay = frames.Length == 1 ? StaticResendMs : frames[_frame].DelayMs;
         _frame = (_frame + 1) % frames.Length;
@@ -151,11 +155,15 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         {
             _animation = host.OpenCurrentAnimation();
             if (_animation is null)
-                Report(PlayerState.Idle, "Nenhuma animação selecionada");
+                Report(PlayerState.Idle, host.Texts.NothingSelected);
         }
-        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (InvalidDataException)
         {
-            Report(PlayerState.Error, $"Não foi possível abrir a animação: {e.Message}");
+            Report(PlayerState.Error, host.Texts.AnimationDamaged);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Report(PlayerState.Error, host.Texts.AnimationOpenFailed);
         }
     }
 
@@ -168,12 +176,12 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         }
         catch (IOException e)
         {
-            Report(PlayerState.NoDevice, e.Message);
+            Report(PlayerState.NoDevice, DescribeDeviceError(e, host.Texts));
             return false;
         }
         if (pipe is null)
         {
-            Report(PlayerState.NoDevice, "Tela não encontrada. Confira se o cabo USB dela está conectado.");
+            Report(PlayerState.NoDevice, host.Texts.ScreenNotFound);
             return false;
         }
 
@@ -183,7 +191,7 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
         }
         catch (IOException e)
         {
-            Report(PlayerState.NoDevice, DescribeDeviceError(e));
+            Report(PlayerState.NoDevice, DescribeDeviceError(e, host.Texts));
             return false;
         }
         _frame = 0;
@@ -192,13 +200,14 @@ public sealed class PlayerEngine(IPlayerHost host) : IDisposable
     }
 
     /// <summary>
-    /// Texto para o usuário: o que aconteceu e o que fazer. As falhas de USB já vêm assim
-    /// (<see cref="UsbTransferException"/>); detalhes de protocolo não ajudam quem lê.
+    /// Texto para o usuário: o que aconteceu e o que fazer, no idioma escolhido. Detalhes de
+    /// protocolo não ajudam quem lê.
     /// </summary>
-    public static string DescribeDeviceError(IOException e) => e switch
+    public static string DescribeDeviceError(IOException e, Texts t) => e switch
     {
-        LcdProtocolException => "A tela respondeu de forma inesperada. Reconectando…",
-        _ => e.Message,
+        UsbTransferException usb => usb.Describe(t),
+        LcdProtocolException => t.ScreenUnexpectedReply,
+        _ => t.ScreenConnectionLost,
     };
 
     private void DropDevice()

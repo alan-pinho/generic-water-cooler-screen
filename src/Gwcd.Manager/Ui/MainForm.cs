@@ -1,4 +1,5 @@
 using Gwcd.Core.Ipc;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Player;
 using Gwcd.Core.Settings;
 using Gwcd.Manager.Imaging;
@@ -18,6 +19,7 @@ internal sealed class MainForm : Form
     private readonly LibraryStore _library;
     private readonly PlayerControl _player;
     private AppSettings _settings;
+    private readonly Texts _texts;
 
     private readonly Label _statusDot = new();
     private readonly Label _statusText = new();
@@ -35,18 +37,33 @@ internal sealed class MainForm : Form
     private readonly ContextMenuStrip _tileMenu = new();
     private bool _busy;
 
-    public MainForm()
+    /// <summary>
+    /// Preenchido quando a janela fecha para reabrir em outro idioma: os textos são montados uma vez,
+    /// então trocar de idioma recria a janela no mesmo lugar (ver Program).
+    /// </summary>
+    public WindowPlacement? ReopenAt { get; private set; }
+
+    public readonly record struct WindowPlacement(Rectangle Bounds, FormWindowState State);
+
+    public MainForm(WindowPlacement? placement = null)
     {
         _library = new LibraryStore(_paths);
         _player = new PlayerControl(_paths);
         _player.MigrateLegacyAutostart();
         _settings = AppSettings.Load(_paths.SettingsFile);
+        _texts = Texts.For(_settings.Language);
 
-        Text = PlayerIpc.ManagerWindowTitle;
+        Text = _texts.WindowTitle;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Size = new Size(1000, 660);
         MinimumSize = new Size(840, 580);
         StartPosition = FormStartPosition.CenterScreen;
+        if (placement is { } p)
+        {
+            StartPosition = FormStartPosition.Manual;
+            Bounds = p.Bounds;
+            WindowState = p.State == FormWindowState.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+        }
         BackColor = Theme.Background;
         ForeColor = Theme.Text;
         Font = Theme.Font(9.5f);
@@ -79,7 +96,7 @@ internal sealed class MainForm : Form
         };
         var subtitle = new Label
         {
-            Text = "Animações para a tela do water cooler", ForeColor = Theme.TextMuted,
+            Text = _texts.Subtitle, ForeColor = Theme.TextMuted,
             AutoSize = true, Location = new Point(25, 44),
         };
         var status = new FlowLayoutPanel
@@ -95,7 +112,7 @@ internal sealed class MainForm : Form
         _statusText.MaximumSize = new Size(420, 0);
         _statusText.Margin = new Padding(0, 0, 20, 0);
         _statusText.ForeColor = Theme.Text;
-        StyleButton(_settingsButton, "⚙  Configurações", primary: false);
+        StyleButton(_settingsButton, _texts.SettingsButton, primary: false);
         _settingsButton.Width = 160;
         _settingsButton.Margin = new Padding(0);
         // Com as configurações abertas o botão fica destacado (não desativado: o cinza de desativado
@@ -117,10 +134,10 @@ internal sealed class MainForm : Form
             Dock = DockStyle.Left, Width = 330, FlowDirection = FlowDirection.TopDown, WrapContents = false,
             Padding = new Padding(28, 20, 20, 20), BackColor = Theme.Background, AutoScroll = true,
         };
-        left.Controls.Add(SectionLabel("NA TELA AGORA"));
+        left.Controls.Add(SectionLabel(_texts.NowOnScreen));
         _preview.Size = new Size(270, 270);
         _preview.Margin = new Padding(0, 6, 0, 6);
-        _preview.Placeholder = "Nada tocando.\nEscolha um GIF ao lado.";
+        _preview.Placeholder = _texts.NothingPlaying;
         left.Controls.Add(_preview);
 
         _currentName.AutoSize = false;
@@ -129,7 +146,7 @@ internal sealed class MainForm : Form
         _currentName.Font = Theme.Font(11, FontStyle.Bold);
         left.Controls.Add(_currentName);
 
-        StyleButton(_stopButton, "■  Parar animação", primary: false);
+        StyleButton(_stopButton, _texts.StopAnimation, primary: false);
         _stopButton.Width = 270;
         _stopButton.Click += (_, _) => Play(null);
         left.Controls.Add(_stopButton);
@@ -137,14 +154,14 @@ internal sealed class MainForm : Form
         // Área da biblioteca
         var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 20, 24, 12), BackColor = Theme.Background };
         var libHeader = new Panel { Dock = DockStyle.Top, Height = 64 };
-        var libTitle = new Label { Text = "BIBLIOTECA", Font = Theme.Font(9, FontStyle.Bold), ForeColor = Theme.TextMuted, AutoSize = true, Location = new Point(8, 0) };
+        var libTitle = new Label { Text = _texts.Library, Font = Theme.Font(9, FontStyle.Bold), ForeColor = Theme.TextMuted, AutoSize = true, Location = new Point(8, 0) };
         var libHint = new Label
         {
-            Text = "Clique para mostrar na tela  •  Arraste GIFs para cá  •  × remove",
+            Text = _texts.LibraryHint,
             ForeColor = Theme.TextMuted, AutoSize = true, Location = new Point(8, 24),
         };
         var addButton = new Button();
-        StyleButton(addButton, "+  Adicionar GIF", primary: true);
+        StyleButton(addButton, _texts.AddGifButton, primary: true);
         addButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         addButton.Click += (_, _) => PickFiles();
         libHeader.Controls.AddRange([libTitle, libHint, addButton]);
@@ -169,13 +186,13 @@ internal sealed class MainForm : Form
         _progressText.TextAlign = ContentAlignment.MiddleLeft;
         _progressPanel.Controls.AddRange([_progressText, _progress]);
 
-        var removeItem = new ToolStripMenuItem("Remover da biblioteca");
+        var removeItem = new ToolStripMenuItem(_texts.MenuRemove);
         removeItem.Click += async (_, _) =>
         {
             if (_tileMenu.SourceControl is Tile t)
                 await Remove(t.ItemId, t.Text);
         };
-        var playItem = new ToolStripMenuItem("Mostrar na tela");
+        var playItem = new ToolStripMenuItem(_texts.MenuShowOnScreen);
         playItem.Click += (_, _) =>
         {
             if (_tileMenu.SourceControl is Tile t)
@@ -200,7 +217,7 @@ internal sealed class MainForm : Form
             c.Dispose();
         _gallery.Controls.Clear();
 
-        var add = new Tile("", "Adicionar GIF", null, isAddButton: true);
+        var add = new Tile("", _texts.AddGif, null, isAddButton: true);
         add.Activated += (_, _) => PickFiles();
         _gallery.Controls.Add(add);
 
@@ -256,7 +273,7 @@ internal sealed class MainForm : Form
 
     private void RefreshStatus()
     {
-        var status = _player.ReadStatus();
+        var status = _player.ReadStatus(_texts);
         _statusDot.ForeColor = status.State switch
         {
             PlayerState.Playing => Theme.Ok,
@@ -286,8 +303,8 @@ internal sealed class MainForm : Form
             return;
         using var dialog = new OpenFileDialog
         {
-            Title = "Escolha GIFs ou imagens para a tela",
-            Filter = "Animações e imagens|*.gif;*.png;*.jpg;*.jpeg;*.bmp|Todos os arquivos|*.*",
+            Title = _texts.PickFilesTitle,
+            Filter = _texts.PickFilesFilter,
             Multiselect = true,
         };
         if (dialog.ShowDialog(this) == DialogResult.OK)
@@ -301,7 +318,7 @@ internal sealed class MainForm : Form
         var supported = files.Where(f => FrameImporter.SupportedExtensions.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
         if (supported.Count == 0)
         {
-            MessageBox.Show(this, "Nenhum arquivo suportado. Use GIF, PNG, JPG ou BMP.", TrayText.AppName,
+            MessageBox.Show(this, _texts.NoSupportedFiles, TrayText.AppName,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -315,15 +332,15 @@ internal sealed class MainForm : Form
             {
                 var file = supported[i];
                 var prefix = supported.Count > 1 ? $"({i + 1}/{supported.Count}) " : "";
-                report($"{prefix}Convertendo {Path.GetFileName(file)}…", 0);
+                report(prefix + _texts.Converting(Path.GetFileName(file)), 0);
                 try
                 {
                     last = await Task.Run(() => _library.Add(file, options,
-                        new Progress<double>(p => report($"{prefix}Convertendo {Path.GetFileName(file)}…", p))));
+                        new Progress<double>(p => report(prefix + _texts.Converting(Path.GetFileName(file)), p))));
                 }
                 catch (Exception e) when (e is ImportException or IOException or UnauthorizedAccessException)
                 {
-                    errors.Add($"{Path.GetFileName(file)}: {e.Message}");
+                    errors.Add($"{Path.GetFileName(file)}: {ErrorText(e)}");
                 }
             }
         });
@@ -332,7 +349,7 @@ internal sealed class MainForm : Form
         if (last is not null)
             Play(last.Id); // quem adiciona um GIF quase sempre quer vê-lo na tela
         if (errors.Count > 0)
-            MessageBox.Show(this, "Alguns arquivos não puderam ser adicionados:\n\n" + string.Join("\n", errors),
+            MessageBox.Show(this, _texts.SomeFilesFailed + "\n\n" + string.Join("\n", errors),
                 TrayText.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
@@ -340,7 +357,7 @@ internal sealed class MainForm : Form
     {
         if (_busy)
             return;
-        if (MessageBox.Show(this, $"Remover \"{name}\" da biblioteca?", TrayText.AppName,
+        if (MessageBox.Show(this, _texts.ConfirmRemove(name), TrayText.AppName,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
@@ -348,7 +365,7 @@ internal sealed class MainForm : Form
             Play(null); // solta o arquivo no player e na pré-visualização antes de apagar
         await RunBusy(async report =>
         {
-            report($"Removendo {name}…", 0);
+            report(_texts.Removing(name), 0);
             await Task.Run(() => _library.Remove(id));
         });
         RefreshGallery();
@@ -359,7 +376,7 @@ internal sealed class MainForm : Form
     {
         if (_busy || _settingsPage is not null)
             return;
-        _settingsPage = new SettingsPage(_settings, _player.StartsWithWindows);
+        _settingsPage = new SettingsPage(_settings, _player.StartsWithWindows, _texts);
         _settingsPage.Saved += async (_, _) => await SaveSettings();
         _settingsPage.BackRequested += (_, _) => CloseSettings();
         SetActive(_settingsButton, true);
@@ -396,11 +413,22 @@ internal sealed class MainForm : Form
         if (updated == _settings)
             return;
         var rebuild = updated.ChangesConversion(_settings);
+        var languageChanged = updated.Language != _settings.Language;
         _settings = updated;
-        _settings.Save(_paths.SettingsFile);
         if (rebuild)
-            await RebuildLibrary();
+            await RebuildLibrary(); // grava e avisa o player no fim
+        else
+            _player.Reload(_settings); // o player também mostra textos (ícone, status)
+
+        if (languageChanged)
+        {
+            ReopenAt = new WindowPlacement(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds, WindowState);
+            Close();
+        }
     }
+
+    /// <summary>Erro de importação no idioma escolhido; os do sistema já vêm no idioma do Windows.</summary>
+    private string ErrorText(Exception e) => e is ImportException ie ? ie.Describe(_texts) : e.Message;
 
     /// <summary>Rotação, enquadramento e qualidade ficam "gravados" nos quadros: reconverte tudo.</summary>
     private async Task RebuildLibrary()
@@ -416,14 +444,14 @@ internal sealed class MainForm : Form
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                var prefix = $"Aplicando configurações ({i + 1}/{items.Count}) {item.Name}…";
+                var prefix = _texts.ApplyingSettings(i + 1, items.Count, item.Name);
                 try
                 {
                     await Task.Run(() => _library.Build(item, options, new Progress<double>(p => report(prefix, p))));
                 }
                 catch (Exception e) when (e is ImportException or IOException or UnauthorizedAccessException)
                 {
-                    errors.Add($"{item.Name}: {e.Message}");
+                    errors.Add($"{item.Name}: {ErrorText(e)}");
                 }
             }
         });
@@ -490,7 +518,8 @@ internal sealed class MainForm : Form
     {
         base.OnFormClosing(e);
         // No desligamento do Windows não faz sentido subir nem parar nada.
-        if (e.Cancel || e.CloseReason != CloseReason.UserClosing)
+        // Reabrindo em outro idioma: nada de subir ou parar o player.
+        if (e.Cancel || e.CloseReason != CloseReason.UserClosing || ReopenAt is not null)
             return;
         if (_settings.OnClose == CloseAction.StopAndExit)
         {

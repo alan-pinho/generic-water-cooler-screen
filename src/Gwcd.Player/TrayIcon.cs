@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Gwcd.Core.Ipc;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Player;
 
 namespace Gwcd.Player;
@@ -38,12 +39,17 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private bool _ownsIcon;
     private bool _added;
     private volatile string _tooltip = TrayText.Tooltip(null);
-    private volatile string _statusLine = "Iniciando…";
+    private volatile string? _statusLine;
     private readonly LaunchThrottle _launchThrottle = new(intervalMs: 5000);
 
-    public TrayIcon(Action requestStop)
+    /// <summary>Idioma do menu; trocado pelo player quando as configurações mudam.</summary>
+    public Texts Texts { get => Volatile.Read(ref _texts); set => Volatile.Write(ref _texts, value); }
+    private Texts _texts;
+
+    public TrayIcon(Action requestStop, Texts texts)
     {
         _requestStop = requestStop;
+        _texts = texts;
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
         s_current = this;
         _thread = new Thread(MessageLoop) { IsBackground = true, Name = "Tray" };
@@ -223,10 +229,11 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             return;
         try
         {
-            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, _statusLine);
+            var t = Texts;
+            AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, _statusLine ?? t.Starting);
             AppendMenuW(menu, MF_SEPARATOR, 0, null);
-            AppendMenuW(menu, MF_STRING, MenuOpen, $"Abrir {TrayText.AppName}");
-            AppendMenuW(menu, MF_STRING, MenuStop, "Parar a tela e sair");
+            AppendMenuW(menu, MF_STRING, MenuOpen, t.TrayOpen(TrayText.AppName));
+            AppendMenuW(menu, MF_STRING, MenuStop, t.TrayStopAndExit);
             SetMenuDefaultItem(menu, MenuOpen, 0);
 
             POINT pt;
@@ -256,7 +263,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     /// <summary>Traz a janela de gerenciamento para a frente, abrindo se ainda não estiver aberta.</summary>
     private void OpenManager()
     {
-        var existing = FindWindowW(null, PlayerIpc.ManagerWindowTitle);
+        var existing = PlayerIpc.ManagerWindowTitles.Select(title => FindWindowW(null, title))
+            .FirstOrDefault(h => h != IntPtr.Zero);
         if (existing != IntPtr.Zero)
         {
             if (IsIconic(existing))

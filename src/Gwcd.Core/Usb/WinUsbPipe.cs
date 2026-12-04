@@ -38,17 +38,14 @@ public sealed partial class WinUsbPipe : IUsbPipe
         {
             var err = Marshal.GetLastPInvokeError();
             file.Dispose();
-            throw new IOException(err == ErrorAccessDenied
-                ? "A tela está em uso por outro programa (feche o WebBrowserV22Port2020)."
-                : new UsbTransferException(err).Message);
+            throw new UsbTransferException(err);
         }
 
         if (!WinUsb_Initialize(file, out var winUsb))
         {
             var err = Marshal.GetLastPInvokeError();
             file.Dispose();
-            throw new IOException(
-                $"O Windows não conseguiu iniciar a comunicação com a tela. Desconecte e reconecte o cabo USB dela. (erro {err})");
+            throw new UsbTransferException(err, initializing: true);
         }
 
         var pipe = new WinUsbPipe(file, winUsb);
@@ -74,7 +71,7 @@ public sealed partial class WinUsbPipe : IUsbPipe
                     },
                     () => WinUsb_ResetPipe(_winUsb, EndpointOut));
                 if (written != length)
-                    throw new IOException($"A tela aceitou só {written} de {length} bytes do quadro. Tentando de novo…");
+                    throw new IOException($"Short write: {written} of {length} bytes.");
             }
         }
     }

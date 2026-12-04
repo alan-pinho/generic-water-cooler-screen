@@ -177,7 +177,7 @@ internal sealed class Tile : Control
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         BackColor = Theme.Background;
-        AccessibleName = isAddButton ? "Adicionar GIF" : name;
+        AccessibleName = name;
         AccessibleRole = AccessibleRole.PushButton;
     }
 

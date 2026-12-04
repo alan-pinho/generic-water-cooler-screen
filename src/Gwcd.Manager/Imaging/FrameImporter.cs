@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using Gwcd.Core.Animation;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Settings;
 
 namespace Gwcd.Manager.Imaging;
@@ -30,7 +31,15 @@ public sealed record ImportOptions
     public static ImportOptions From(AppSettings s) => new() { Rotation = s.Rotation, Fit = s.Fit, Quality = s.JpegQuality };
 }
 
-public sealed class ImportException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>
+/// Falha ao converter um arquivo. Guarda o texto como função do idioma: a mensagem para o usuário
+/// sai de <see cref="Describe"/>; <see cref="Exception.Message"/> fica em inglês, para diagnóstico.
+/// </summary>
+public sealed class ImportException(Func<Texts, string> describe, Exception? inner = null)
+    : Exception(describe(Texts.English), inner)
+{
+    public string Describe(Texts t) => describe(t);
+}
 
 /// <summary>
 /// Converte GIF/PNG/JPG/BMP em quadros JPEG no tamanho da tela. Usa o codificador JPEG do GDI+,
@@ -49,7 +58,7 @@ public static class FrameImporter
         using var image = Load(path, options);
         var count = FrameCount(image);
         if (count > options.MaxFrames)
-            throw new ImportException($"A animação tem {count} quadros; o limite é {options.MaxFrames}.");
+            throw new ImportException(t => t.ImportTooManyFrames(count, options.MaxFrames));
         var delays = ReadDelays(image, count);
 
         using var canvas = new Bitmap(options.Width, options.Height, PixelFormat.Format24bppRgb);
@@ -88,7 +97,7 @@ public static class FrameImporter
     private static Image Load(string path, ImportOptions options)
     {
         if (!SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
-            throw new ImportException($"Formato não suportado. Use: {string.Join(", ", SupportedExtensions)}.");
+            throw new ImportException(t => t.ImportUnsupported(string.Join(", ", SupportedExtensions)));
 
         Image image;
         try
@@ -98,18 +107,18 @@ public static class FrameImporter
         catch (Exception e) when (e is OutOfMemoryException or ArgumentException or ExternalException)
         {
             // O GDI+ lança OutOfMemoryException para arquivo de imagem inválido.
-            throw new ImportException("O arquivo não é uma imagem válida ou está corrompido.", e);
+            throw new ImportException(t => t.ImportCorrupt, e);
         }
         catch (FileNotFoundException e)
         {
-            throw new ImportException("Arquivo não encontrado.", e);
+            throw new ImportException(t => t.ImportNotFound, e);
         }
 
         if ((long)image.Width * image.Height > options.MaxSourcePixels)
         {
             var (w, h) = (image.Width, image.Height);
             image.Dispose();
-            throw new ImportException($"Imagem grande demais ({w}x{h}).");
+            throw new ImportException(t => t.ImportTooLarge(w, h));
         }
         return image;
     }
@@ -177,7 +186,7 @@ public static class FrameImporter
             if (ms.Length <= options.MaxFrameBytes)
                 return ms.ToArray();
             if (quality <= MinQuality)
-                throw new ImportException("Um quadro ficou grande demais mesmo com compressão máxima.");
+                throw new ImportException(t => t.ImportFrameTooBig);
         }
     }
 }

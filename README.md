@@ -23,6 +23,9 @@ Abra **GWCD** no Menu Iniciar.
   - **Rotação** (se a tela estiver montada girada), **enquadramento** (preencher ou mostrar inteira) e
     **qualidade da imagem** (JPEG de 60 a 95; mais alta fica mais nítida, mas cada quadro é maior).
     Mudar qualquer um dos três reconverte a biblioteca.
+  - **Idioma:** português, inglês ou espanhol. O padrão, **Automático**, segue o idioma do Windows
+    (qualquer outro idioma vira inglês). Vale para a janela, o ícone da bandeja e as mensagens; ao
+    salvar, a janela reabre no idioma novo.
   - **Ao fechar a janela:** continuar tocando na bandeja (padrão) ou parar a tela e sair.
   - **Tocar ao ligar o PC** (entrada `GWCD` em `HKCU\...\CurrentVersion\Run`; a entrada `CoolerLCD`
     de versões antigas é trocada sozinha).
@@ -41,7 +44,9 @@ GWCD.exe (janela, WinForms)                  GWCDPlayer.exe (nativo, só ícone 
 ```
 
 - `src/Gwcd.Core`: protocolo USB, acesso WinUSB (sem libusb), formato `.lcdanim`,
-  configurações e o laço do player (`PlayerEngine`).
+  configurações, o laço do player (`PlayerEngine`) e os textos de cada idioma
+  (`Localization/Texts.*.cs`: C# puro, sem `.resx`, para funcionar no player Native AOT; um texto
+  sem tradução é erro de compilação).
 - `src/Gwcd.Player`: executável do player (Native AOT, EcoQoS, prioridade abaixo do normal).
 - `src/Gwcd.Manager`: janela, importador de imagens e biblioteca.
 - `tests/Gwcd.Tests`: testes xUnit com uma tela simulada.

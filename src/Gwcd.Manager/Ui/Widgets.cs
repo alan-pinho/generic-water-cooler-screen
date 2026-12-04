@@ -14,12 +14,6 @@ internal static class Widgets
         Text = text, ForeColor = Theme.Text, AutoSize = true, Margin = new Padding(0, 10, 0, 4),
     };
 
-    public static Label HintLabel(string text, int width) => new()
-    {
-        Text = text, ForeColor = Theme.TextMuted, AutoSize = true, MaximumSize = new Size(width, 0),
-        Margin = new Padding(0, 4, 0, 0),
-    };
-
     public static void StyleCombo(ComboBox combo, IEnumerable<string> items, int width = 270)
     {
         combo.DropDownStyle = ComboBoxStyle.DropDownList;

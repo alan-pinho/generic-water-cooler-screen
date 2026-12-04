@@ -1,4 +1,5 @@
 using Gwcd.Core.Animation;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Usb;
 using Gwcd.Core.Player;
 using Gwcd.Tests.Fakes;
@@ -132,17 +133,6 @@ public sealed class PlayerEngineTests : IDisposable
         Assert.Equal(PlayerState.NoDevice, _host.Statuses[0].State);
     }
 
-    [Fact]
-    public void TelaEmUsoPorOutroPrograma_MostraOMotivo()
-    {
-        using var engine = Engine(Anim("a.lcdanim", [50]));
-        _host.DeviceFactory = () => throw new IOException("A tela está em uso por outro programa.");
-
-        engine.Step();
-
-        Assert.Contains("em uso", _host.Statuses[^1].Message);
-    }
-
     /// <summary>Tela travada de verdade: aceita abrir, mas toda transferência estoura o tempo.</summary>
     private sealed class FrozenScreen : IUsbPipe
     {
@@ -180,6 +170,46 @@ public sealed class PlayerEngineTests : IDisposable
         Assert.Equal(PlayerState.NoDevice, status.State);
         Assert.DoesNotContain("esperado", status.Message);
         Assert.Contains("Reconectando", status.Message);
+    }
+
+    [Fact]
+    public void Status_SaiNoIdiomaDoHost()
+    {
+        var screen = new FakeScreen();
+        using var engine = Engine(Anim("a.lcdanim", [50]), screen);
+        _host.Texts = Texts.English;
+
+        engine.Step();
+
+        Assert.Equal(Texts.English.Playing("480x480"), _host.Statuses[^1].Message);
+    }
+
+    [Fact]
+    public void TrocarIdiomaERecarregar_ProximoStatusJaSaiNoIdiomaNovo()
+    {
+        // A janela troca o idioma, grava e manda o player recarregar; o host relê o idioma.
+        using var engine = Engine(animationPath: null);
+        engine.Step();
+        Assert.Equal(Texts.Portuguese.NothingSelected, _host.Statuses[^1].Message);
+
+        _host.Texts = Texts.Spanish;
+        _host.QueueWake(Wake.Reload);
+        engine.Step(); // a espera é interrompida pelo reload
+        engine.Step(); // recarrega e reporta de novo
+
+        Assert.Equal(Texts.Spanish.NothingSelected, _host.Statuses[^1].Message);
+    }
+
+    [Fact]
+    public void TelaEmUsoPorOutroPrograma_MostraOMotivoNoIdioma()
+    {
+        using var engine = Engine(Anim("a.lcdanim", [50]));
+        _host.Texts = Texts.English;
+        _host.DeviceFactory = () => throw new UsbTransferException(UsbTransferException.ErrorAccessDenied);
+
+        engine.Step();
+
+        Assert.StartsWith(Texts.English.UsbInUse, _host.Statuses[^1].Message);
     }
 
     [Fact]

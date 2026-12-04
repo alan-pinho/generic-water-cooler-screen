@@ -1,4 +1,5 @@
 using Gwcd.Core.Animation;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Player;
 using Gwcd.Core.Usb;
 
@@ -11,6 +12,7 @@ internal sealed class FakeHost : IPlayerHost
     private FakeScreen? _currentScreen;
 
     public long NowMs { get; private set; }
+    public Texts Texts { get; set; } = Texts.Portuguese;
     public List<int> Waits { get; } = [];
     public List<int> Sleeps { get; } = [];
     public List<PlayerStatus> Statuses { get; } = [];

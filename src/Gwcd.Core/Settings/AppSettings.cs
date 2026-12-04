@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gwcd.Core.Localization;
 
 namespace Gwcd.Core.Settings;
 
@@ -80,6 +81,9 @@ public sealed record AppSettings
 
     public CloseAction OnClose { get; init; } = CloseAction.KeepPlaying;
 
+    /// <summary>Idioma da janela e do player; o padrão segue o Windows.</summary>
+    public UiLanguage Language { get; init; } = UiLanguage.System;
+
     public static readonly AppSettings Empty = new();
 
     public AppSettings Normalized() => this with
@@ -89,6 +93,7 @@ public sealed record AppSettings
         Fit = Enum.IsDefined(Fit) ? Fit : FitMode.Fill,
         JpegQuality = JpegQuality is >= MinJpegQuality and <= MaxJpegQuality ? JpegQuality : DefaultJpegQuality,
         OnClose = Enum.IsDefined(OnClose) ? OnClose : CloseAction.KeepPlaying,
+        Language = Enum.IsDefined(Language) ? Language : UiLanguage.System,
     };
 
     /// <summary>

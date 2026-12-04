@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Gwcd.Core.Animation;
 using Gwcd.Core.Ipc;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Player;
 using Gwcd.Core.Settings;
 using Gwcd.Core.Usb;
@@ -27,10 +28,12 @@ internal static partial class Program
         var paths = AppPaths.Default;
         Directory.CreateDirectory(paths.Root);
 
-        using var tray = new TrayIcon(requestStop: () => stop.Set());
-        using var engine = new PlayerEngine(new Host(paths, reload, stop, tray));
+        var texts = Texts.For(AppSettings.Load(paths.SettingsFile).Language);
+        using var tray = new TrayIcon(requestStop: () => stop.Set(), texts);
+        var host = new Host(paths, reload, stop, tray) { Texts = texts };
+        using var engine = new PlayerEngine(host);
         engine.Run();
-        File.WriteAllText(paths.StatusFile, new PlayerStatus(PlayerState.Idle, "Player encerrado").Serialize());
+        File.WriteAllText(paths.StatusFile, new PlayerStatus(PlayerState.Idle, host.Texts.PlayerExited).Serialize());
         return 0;
     }
 
@@ -40,6 +43,8 @@ internal static partial class Program
         private readonly Stopwatch _clock = Stopwatch.StartNew();
 
         public long NowMs => _clock.ElapsedMilliseconds;
+
+        public required Texts Texts { get; set; }
 
         public Wake Wait(int ms) => WaitHandle.WaitAny(_handles, ms) switch
         {
@@ -54,7 +59,9 @@ internal static partial class Program
 
         public LcdAnimationReader? OpenCurrentAnimation()
         {
+            // A janela sinaliza reload depois de salvar qualquer configuração, inclusive o idioma.
             var settings = AppSettings.Load(paths.SettingsFile);
+            tray.Texts = Texts = Texts.For(settings.Language);
             return settings.Current is null ? null : LcdAnimationReader.Open(paths.AnimationFile(settings.Current));
         }
 

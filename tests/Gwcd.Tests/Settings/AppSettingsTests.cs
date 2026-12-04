@@ -1,3 +1,4 @@
+using Gwcd.Core.Localization;
 using Gwcd.Core.Settings;
 using Gwcd.Tests.Fakes;
 
@@ -47,7 +48,7 @@ public sealed class AppSettingsTests : IDisposable
     [Fact]
     public void SalvarECarregar_PreservaQualidadeEAcaoAoFechar()
     {
-        var settings = new AppSettings { JpegQuality = 60, OnClose = CloseAction.StopAndExit };
+        var settings = new AppSettings { JpegQuality = 60, OnClose = CloseAction.StopAndExit, Language = UiLanguage.Spanish };
         settings.Save(SettingsFile);
 
         Assert.Equal(settings, AppSettings.Load(SettingsFile));
@@ -64,6 +65,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(90, loaded.Rotation);
         Assert.Equal(AppSettings.DefaultJpegQuality, loaded.JpegQuality);
         Assert.Equal(CloseAction.KeepPlaying, loaded.OnClose);
+        Assert.Equal(UiLanguage.System, loaded.Language); // segue o Windows
     }
 
     [Theory]
@@ -89,6 +91,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(s.ChangesConversion(s with { JpegQuality = 60 }));
         Assert.False(s.ChangesConversion(s with { OnClose = CloseAction.StopAndExit }));
         Assert.False(s.ChangesConversion(s with { Current = LibraryId.New() }));
+        Assert.False(s.ChangesConversion(s with { Language = UiLanguage.English }));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Gwcd.Core.Ipc;
+using Gwcd.Core.Localization;
 using Gwcd.Core.Player;
 using Gwcd.Core.Settings;
 using Microsoft.Win32;
@@ -30,6 +31,13 @@ public sealed class PlayerControl(AppPaths paths, string runKey = PlayerControl.
             StartPlayer();
     }
 
+    /// <summary>Grava e, se o player estiver rodando, manda ele reler (sem iniciar se estiver parado).</summary>
+    public void Reload(AppSettings settings)
+    {
+        settings.Save(paths.SettingsFile);
+        PlayerIpc.SignalReload();
+    }
+
     public void StartPlayer()
     {
         if (!PlayerExists || PlayerIpc.IsPlayerRunning())
@@ -39,19 +47,19 @@ public sealed class PlayerControl(AppPaths paths, string runKey = PlayerControl.
 
     public void StopPlayer() => PlayerIpc.SignalStop();
 
-    public PlayerStatus ReadStatus()
+    public PlayerStatus ReadStatus(Texts t)
     {
         if (!PlayerIpc.IsPlayerRunning())
-            return new PlayerStatus(PlayerState.Idle, PlayerExists ? "Player parado" : "GWCDPlayer.exe não encontrado");
+            return new PlayerStatus(PlayerState.Idle, PlayerExists ? t.PlayerStopped : t.PlayerMissing);
         try
         {
             return File.Exists(paths.StatusFile)
-                ? PlayerStatus.Parse(File.ReadAllText(paths.StatusFile))
-                : new PlayerStatus(PlayerState.Idle, "Iniciando…");
+                ? PlayerStatus.Parse(File.ReadAllText(paths.StatusFile), t)
+                : new PlayerStatus(PlayerState.Idle, t.Starting);
         }
         catch (IOException)
         {
-            return new PlayerStatus(PlayerState.Idle, "Iniciando…");
+            return new PlayerStatus(PlayerState.Idle, t.Starting);
         }
     }
 

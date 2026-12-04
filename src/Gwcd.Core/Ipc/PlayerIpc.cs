@@ -12,8 +12,11 @@ public static class PlayerIpc
     /// <summary>Evento que a janela sinaliza para encerrar o player.</summary>
     public const string StopEvent = @"Local\GWCD.Stop";
 
-    /// <summary>Título da janela de gerenciamento; o ícone do player a procura por ele para não abrir duas.</summary>
-    public const string ManagerWindowTitle = "GWCD – tela do water cooler";
+    /// <summary>
+    /// Títulos possíveis da janela de gerenciamento, um por idioma. O ícone do player procura a
+    /// janela por eles para não abrir duas, e o idioma pode ter mudado depois que ele começou.
+    /// </summary>
+    public static IEnumerable<string> ManagerWindowTitles => Gwcd.Core.Localization.Texts.All.Select(t => t.WindowTitle);
 
     /// <summary>Avisa o player (se estiver rodando) para reler as configurações.</summary>
     public static void SignalReload() => Signal(ReloadEvent);

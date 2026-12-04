@@ -1,3 +1,4 @@
+using Gwcd.Core.Localization;
 using Gwcd.Core.Settings;
 using static Gwcd.Manager.Ui.Widgets;
 
@@ -5,68 +6,20 @@ namespace Gwcd.Manager.Ui;
 
 /// <summary>
 /// Página de configurações, mostrada no lugar da biblioteca dentro da janela principal. Só edita
-/// uma cópia: quem grava e aplica (reconverter a biblioteca, mexer no início automático) é a janela
-/// principal, e só quando o usuário clica em Salvar.
+/// uma cópia: quem grava e aplica (reconverter a biblioteca, mexer no início automático, trocar o
+/// idioma) é a janela principal, e só quando o usuário clica em Salvar.
 /// </summary>
 internal sealed class SettingsPage : UserControl
 {
-    internal static readonly (string Label, int Degrees)[] Rotations =
-        [("0° (normal)", 0), ("90°", 90), ("180° (de cabeça para baixo)", 180), ("270°", 270)];
+    // Valores de cada lista, na ordem em que aparecem; os rótulos vêm do idioma.
+    internal static readonly int[] Rotations = [0, 90, 180, 270];
+    internal static readonly FitMode[] Fits = [FitMode.Fill, FitMode.Fit];
+    internal static readonly int[] Qualities = [AppSettings.MaxJpegQuality, AppSettings.DefaultJpegQuality, 75, 60];
+    internal static readonly CloseAction[] CloseActions = [CloseAction.KeepPlaying, CloseAction.StopAndExit];
+    internal static readonly UiLanguage[] Languages = [UiLanguage.System, .. Texts.All.Select(t => t.Language)];
 
-    internal static readonly (string Label, FitMode Mode)[] Fits =
-        [("Preencher a tela (corta as bordas)", FitMode.Fill), ("Mostrar inteira (bordas pretas)", FitMode.Fit)];
-
-    internal static readonly (string Label, int Quality)[] Qualities =
-    [
-        ("Máxima (mais nítida, quadros maiores)", AppSettings.MaxJpegQuality),
-        ("Alta (padrão)", AppSettings.DefaultJpegQuality),
-        ("Média", 75),
-        ("Econômica (quadros menores)", 60),
-    ];
-
-    internal static readonly (string Label, CloseAction Action)[] CloseActions =
-    [
-        ("Continuar tocando (fica no ícone da bandeja)", CloseAction.KeepPlaying),
-        ("Parar a tela e sair", CloseAction.StopAndExit),
-    ];
-
-    private const int FieldWidth = 340;
+    internal const int FieldWidth = 340;
     private const int HelpMaxWidth = 440;
-
-    /// <summary>Explicação de cada campo, mostrada à direita quando ele é selecionado.</summary>
-    internal static class Help
-    {
-        public const string RotationTitle = "Rotação";
-        public const string Rotation =
-            "Gira a imagem antes de mandar para a tela. Use quando o water cooler está montado de lado " +
-            "ou de cabeça para baixo e a animação aparece torta.\n\n" +
-            "0° é a posição de fábrica. Mudar reconverte todos os GIFs da biblioteca.";
-
-        public const string FitTitle = "Enquadramento";
-        public const string Fit =
-            "Preencher a tela: a animação ocupa a tela toda e o que passar das bordas é cortado. Como " +
-            "a tela é redonda, é o que fica melhor na maioria dos GIFs.\n\n" +
-            "Mostrar inteira: a animação aparece completa, com faixas pretas onde sobrar espaço. Use " +
-            "quando houver texto ou detalhes perto das bordas.\n\n" +
-            "Mudar reconverte todos os GIFs da biblioteca.";
-
-        public const string QualityTitle = "Qualidade da imagem";
-        public const string Quality =
-            "Compressão de cada quadro enviado à tela. Mais alta fica mais nítida (menos borrões em " +
-            "degradês e textos), mas cada quadro fica maior e leva mais tempo para chegar à tela.\n\n" +
-            "Alta (padrão) é um bom equilíbrio. Mudar reconverte todos os GIFs da biblioteca.";
-
-        public const string CloseTitle = "Ao fechar a janela";
-        public const string Close =
-            "Continuar tocando: o X fecha só esta janela. A animação segue na tela e o GWCD fica no " +
-            "ícone da bandeja, perto do relógio, usando pouca memória. Clique no ícone para voltar.\n\n" +
-            "Parar a tela e sair: o X encerra tudo e a tela para de ser atualizada.";
-
-        public const string AutostartTitle = "Tocar ao ligar o PC";
-        public const string Autostart =
-            "Quando você entra no Windows, o GWCD começa em segundo plano e já toca a última " +
-            "animação escolhida, sem abrir esta janela.";
-    }
 
     private readonly AppSettings _original;
     private readonly List<int> _qualityValues;
@@ -81,7 +34,10 @@ internal sealed class SettingsPage : UserControl
     internal ComboBox RotationBox { get; } = new();
     internal ComboBox FitBox { get; } = new();
     internal ComboBox QualityBox { get; } = new();
+    internal ComboBox LanguageBox { get; } = new();
     internal ComboBox CloseBox { get; } = new();
+
+    internal IEnumerable<ComboBox> Combos => [RotationBox, FitBox, QualityBox, LanguageBox, CloseBox];
     internal CheckBox AutostartBox { get; } = new();
 
     /// <summary>Usuário clicou em Salvar: ler <see cref="Result"/> e <see cref="StartsWithWindows"/>.</summary>
@@ -90,16 +46,19 @@ internal sealed class SettingsPage : UserControl
     /// <summary>Usuário clicou em Voltar (ou Esc): voltar à biblioteca sem aplicar nada.</summary>
     public event EventHandler? BackRequested;
 
-    public SettingsPage(AppSettings settings, bool startsWithWindows)
+    public SettingsPage(AppSettings settings, bool startsWithWindows, Texts t)
     {
         _original = settings.Normalized();
 
         // Valor editado à mão no settings.json que não está na lista: aparece como opção própria,
         // para salvar sem mexer em nada não trocar a qualidade (e reconverter tudo) sem querer.
-        var qualities = Qualities.ToList();
-        if (!qualities.Exists(q => q.Quality == _original.JpegQuality))
-            qualities.Add(($"Personalizada ({_original.JpegQuality})", _original.JpegQuality));
-        _qualityValues = qualities.ConvertAll(q => q.Quality);
+        _qualityValues = [.. Qualities];
+        string[] qualityLabels = [t.QualityMax, t.QualityHigh, t.QualityMedium, t.QualityLow];
+        if (!_qualityValues.Contains(_original.JpegQuality))
+        {
+            _qualityValues.Add(_original.JpegQuality);
+            qualityLabels = [.. qualityLabels, t.QualityCustom(_original.JpegQuality)];
+        }
 
         Dock = DockStyle.Fill;
         BackColor = Theme.Background;
@@ -115,31 +74,20 @@ internal sealed class SettingsPage : UserControl
 
         body.Controls.Add(new Label
         {
-            Text = "Configurações", Font = Theme.Font(14, FontStyle.Bold), ForeColor = Theme.Text,
+            Text = t.SettingsTitle, Font = Theme.Font(14, FontStyle.Bold), ForeColor = Theme.Text,
             AutoSize = true, Margin = new Padding(0, 0, 0, 16),
         });
-        body.Controls.Add(SectionLabel("IMAGEM NA TELA"));
-        var rotationLabel = FieldLabel("Rotação");
-        body.Controls.Add(rotationLabel);
-        StyleCombo(RotationBox, Rotations.Select(r => r.Label), FieldWidth);
-        body.Controls.Add(RotationBox);
-        var fitLabel = FieldLabel("Enquadramento");
-        body.Controls.Add(fitLabel);
-        StyleCombo(FitBox, Fits.Select(f => f.Label), FieldWidth);
-        body.Controls.Add(FitBox);
-        var qualityLabel = FieldLabel("Qualidade da imagem");
-        body.Controls.Add(qualityLabel);
-        StyleCombo(QualityBox, qualities.Select(q => q.Label), FieldWidth);
-        body.Controls.Add(QualityBox);
-        body.Controls.Add(HintLabel(
-            "Mudar rotação, enquadramento ou qualidade reconverte todos os GIFs da biblioteca.", FieldWidth));
+        // O aviso de que mudar reconverte a biblioteca fica na ajuda à direita de cada campo.
+        body.Controls.Add(SectionLabel(t.SectionImage));
+        var rotationLabel = AddCombo(body, RotationBox, t.Rotation, [t.RotationNormal, "90°", t.RotationUpsideDown, "270°"]);
+        var fitLabel = AddCombo(body, FitBox, t.Fit, [t.FitFill, t.FitWhole]);
+        var qualityLabel = AddCombo(body, QualityBox, t.Quality, qualityLabels);
 
-        body.Controls.Add(SectionLabel("APLICATIVO", top: 22));
-        var closeLabel = FieldLabel("Ao fechar a janela");
-        body.Controls.Add(closeLabel);
-        StyleCombo(CloseBox, CloseActions.Select(c => c.Label), FieldWidth);
-        body.Controls.Add(CloseBox);
-        AutostartBox.Text = "Tocar automaticamente ao ligar o PC";
+        body.Controls.Add(SectionLabel(t.SectionApp, top: 22));
+        var languageLabel = AddCombo(body, LanguageBox, t.LanguageLabel,
+            [t.LanguageSystem, .. Texts.All.Select(l => l.NativeName)]);
+        var closeLabel = AddCombo(body, CloseBox, t.OnClose, [t.OnCloseKeepPlaying, t.OnCloseStopAndExit]);
+        AutostartBox.Text = t.Autostart;
         AutostartBox.AutoSize = true;
         AutostartBox.ForeColor = Theme.Text;
         AutostartBox.Margin = new Padding(0, 14, 0, 0);
@@ -149,12 +97,12 @@ internal sealed class SettingsPage : UserControl
         const int buttonGap = 12;
         var buttonWidth = (FieldWidth - buttonGap) / 2;
         var back = new Button();
-        StyleButton(back, "←  Voltar", primary: false);
+        StyleButton(back, t.Back, primary: false);
         back.Width = buttonWidth;
         back.Margin = new Padding(0, 0, buttonGap, 0);
         back.Click += (_, _) => GoBack();
         var save = new Button();
-        StyleButton(save, "Salvar", primary: true);
+        StyleButton(save, t.Save, primary: true);
         save.Width = FieldWidth - buttonWidth - buttonGap;
         save.Margin = Padding.Empty;
         save.Click += (_, _) => Saved?.Invoke(this, EventArgs.Empty);
@@ -181,27 +129,39 @@ internal sealed class SettingsPage : UserControl
         Controls.Add(_helpArea);
         Controls.Add(body);
 
-        RegisterHelp(RotationBox, rotationLabel, Help.RotationTitle, Help.Rotation);
-        RegisterHelp(FitBox, fitLabel, Help.FitTitle, Help.Fit);
-        RegisterHelp(QualityBox, qualityLabel, Help.QualityTitle, Help.Quality);
-        RegisterHelp(CloseBox, closeLabel, Help.CloseTitle, Help.Close);
-        RegisterHelp(AutostartBox, AutostartBox, Help.AutostartTitle, Help.Autostart);
+        RegisterHelp(RotationBox, rotationLabel, t.Rotation, t.HelpRotation);
+        RegisterHelp(FitBox, fitLabel, t.Fit, t.HelpFit);
+        RegisterHelp(QualityBox, qualityLabel, t.Quality, t.HelpQuality);
+        RegisterHelp(LanguageBox, languageLabel, t.LanguageLabel, t.HelpLanguage);
+        RegisterHelp(CloseBox, closeLabel, t.OnClose, t.HelpOnClose);
+        RegisterHelp(AutostartBox, AutostartBox, t.Autostart, t.HelpAutostart);
         ShowHelp(RotationBox); // nunca começa vazia
 
-        RotationBox.SelectedIndex = Math.Max(0, Array.FindIndex(Rotations, r => r.Degrees == _original.Rotation));
-        FitBox.SelectedIndex = Math.Max(0, Array.FindIndex(Fits, f => f.Mode == _original.Fit));
+        RotationBox.SelectedIndex = Math.Max(0, Array.IndexOf(Rotations, _original.Rotation));
+        FitBox.SelectedIndex = Math.Max(0, Array.IndexOf(Fits, _original.Fit));
         QualityBox.SelectedIndex = _qualityValues.IndexOf(_original.JpegQuality);
-        CloseBox.SelectedIndex = Math.Max(0, Array.FindIndex(CloseActions, c => c.Action == _original.OnClose));
+        LanguageBox.SelectedIndex = Math.Max(0, Array.IndexOf(Languages, _original.Language));
+        CloseBox.SelectedIndex = Math.Max(0, Array.IndexOf(CloseActions, _original.OnClose));
         AutostartBox.Checked = startsWithWindows;
+    }
+
+    private static Label AddCombo(FlowLayoutPanel body, ComboBox combo, string label, IEnumerable<string> items)
+    {
+        var fieldLabel = FieldLabel(label);
+        body.Controls.Add(fieldLabel);
+        StyleCombo(combo, items, FieldWidth);
+        body.Controls.Add(combo);
+        return fieldLabel;
     }
 
     /// <summary>As configurações como ficaram na janela (o que não aparece nela é preservado).</summary>
     public AppSettings Result => _original with
     {
-        Rotation = Rotations[RotationBox.SelectedIndex].Degrees,
-        Fit = Fits[FitBox.SelectedIndex].Mode,
+        Rotation = Rotations[RotationBox.SelectedIndex],
+        Fit = Fits[FitBox.SelectedIndex],
         JpegQuality = _qualityValues[QualityBox.SelectedIndex],
-        OnClose = CloseActions[CloseBox.SelectedIndex].Action,
+        Language = Languages[LanguageBox.SelectedIndex],
+        OnClose = CloseActions[CloseBox.SelectedIndex],
     };
 
     public bool StartsWithWindows => AutostartBox.Checked;
